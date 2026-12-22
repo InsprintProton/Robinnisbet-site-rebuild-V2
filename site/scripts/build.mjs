@@ -83,6 +83,7 @@ async function pool(items, n, fn) {
 // ---------- templates ----------
 const nav = [['/', 'Home'], ['/images/', 'Images'], ['/about/', 'About'], ['/norfolk-island-book/', 'Norfolk Island book'], ['/contact/', 'Contact']];
 const pageUrls = [];
+let logoFile = null; // set from public/assets/logo.(svg|png|webp)
 
 function layout({ title, description, path: p, body, image }) {
   pageUrls.push(p);
@@ -94,19 +95,19 @@ function layout({ title, description, path: p, body, image }) {
 <link rel="canonical" href="${site.url}${p}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="website"><meta property="og:url" content="${site.url}${p}">${og ? `<meta property="og:image" content="${og}"><meta name="twitter:card" content="summary_large_image">` : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;400;600&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;700&display=swap">
 <link rel="stylesheet" href="/css/style.css">
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
-  <a class="brand" href="/">Robin Nisbet<span>${esc(site.tagline)}</span></a>
+  ${logoFile ? `<a class="brand" href="/" aria-label="Robin Nisbet, home"><img src="/assets/${logoFile}" alt="Robin Nisbet ${esc(site.tagline)}" height="46"></a>` : `<a class="brand brand--text" href="/">Robin Nisbet</a>`}
   <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
   <nav id="nav" aria-label="Main">${nav.map(([h, l]) => `<a href="${h}"${h === p || (h !== '/' && p.startsWith(h)) ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
 </header>
 <main id="main">${body}</main>
 <footer class="site-footer">
   <div class="foot-grid">
-    <div><p class="foot-brand">Robin Nisbet</p><p>${esc(site.tagline)}</p></div>
+    <div>${logoFile ? `<img class="foot-logo" src="/assets/${logoFile}" alt="Robin Nisbet" height="52">` : `<p class="foot-brand">Robin Nisbet</p>`}<p>${esc(site.tagline)}</p></div>
     <nav aria-label="Footer">${nav.map(([h, l]) => `<a href="${h}">${l}</a>`).join('')}<a href="${site.instagram}" rel="noopener">Instagram ${esc(site.instagramHandle)}</a></nav>
     <div><p class="foot-label">Partners</p><ul class="partners">${partners.map((x) => `<li>${x.url ? `<a href="${x.url}" rel="noopener">${esc(x.name)}</a>` : esc(x.name)}</li>`).join('')}</ul></div>
   </div>
@@ -257,6 +258,8 @@ await copyDir(path.join(ROOT, 'src/js'), path.join(DIST, 'js'));
 await copyDir(path.join(ROOT, 'public'), DIST);
 const wanted = Object.values(img);
 const haveAssets = new Set(await fs.readdir(path.join(DIST, 'assets')).catch(() => []));
+logoFile = ['logo.svg', 'logo.png', 'logo.webp'].find((f) => haveAssets.has(f)) || null;
+if (!logoFile) console.warn('  ! No logo found: add public/assets/logo.png (or .svg) to use the logo in the header and footer.');
 const missing = wanted.filter((f) => !haveAssets.has(f));
 if (missing.length) console.warn(`  ! ${missing.length} page images missing from public/assets - run "npm run fetch-assets" (see README).`);
 
