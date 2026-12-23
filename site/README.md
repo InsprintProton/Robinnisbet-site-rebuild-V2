@@ -37,3 +37,4 @@ Photos live in Airtable (base **Robin Nisbet Portfolio**, table **Images**). `np
 - The original homepage sliders included 4 images that aren't in the portfolio (New York panorama, one Scotland panorama, Edinburgh Castle dusk, Kelpies). Add them as rows in Airtable with Home Slider ticked if you want them back.
 - Some photos have numeric slugs inherited from WordPress. Edit the Slug in Airtable to tidy them (old URLs would then need a redirect in `netlify.toml`).
 - Edition notes keep their original wording (including typos). Fix them in Airtable.
+- rebuild
