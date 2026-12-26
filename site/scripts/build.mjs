@@ -18,36 +18,69 @@ const paras = (text) => String(text || '').split(/\n\s*\n/).map((p) => `<p>${esc
 const write = async (rel, content) => { const f = path.join(DIST, rel); await fs.mkdir(path.dirname(f), { recursive: true }); await fs.writeFile(f, content); };
 
 // ---------- data ----------
-async function fetchAirtable() {
-  const { AIRTABLE_TOKEN, AIRTABLE_BASE_ID, AIRTABLE_TABLE = 'Images' } = process.env;
-  if (!AIRTABLE_TOKEN || !AIRTABLE_BASE_ID) throw new Error('Set AIRTABLE_TOKEN and AIRTABLE_BASE_ID, or run "npm run build:sample".');
+async function fetchAirtable(baseId, table, view) {
+  const { AIRTABLE_TOKEN } = process.env;
+  if (!AIRTABLE_TOKEN || !baseId) throw new Error('Set AIRTABLE_TOKEN and AIRTABLE_BASE_ID, or run "npm run build:sample".');
   const out = []; let offset;
   do {
-    const u = new URL(`https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/${encodeURIComponent(AIRTABLE_TABLE)}`);
+    const u = new URL(`https://api.airtable.com/v0/${baseId}/${encodeURIComponent(table)}`);
     u.searchParams.set('pageSize', '100');
+    if (view) u.searchParams.set('view', view);
     if (offset) u.searchParams.set('offset', offset);
     const res = await fetch(u, { headers: { Authorization: `Bearer ${AIRTABLE_TOKEN}` } });
-    if (!res.ok) throw new Error(`Airtable ${res.status}: ${await res.text()}`);
+    if (!res.ok) throw new Error(`Airtable ${res.status} (${table}${view ? ', view ' + view : ''}): ${await res.text()}`);
     const j = await res.json(); out.push(...j.records); offset = j.offset;
   } while (offset);
   return out;
 }
 
-async function loadPhotos() {
-  const rows = SAMPLE ? JSON.parse(await fs.readFile(path.join(ROOT, 'data/sample.json'), 'utf8')) : await fetchAirtable();
-  return rows.map((r) => r.fields).map((f) => ({
+const list = (v) => (Array.isArray(v) ? v : String(v || '').split(','))
+  .map((x) => String(x).trim()).filter((x) => x && !/^rec[A-Za-z0-9]{14}$/.test(x));
+const caseSlug = (s) => String(s).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const PHOTOS_SITE = 'https://www.thephotos.co.uk';
+
+function fromPortfolio(f) {
+  return {
     title: f.Title, slug: f.Slug, desc: f.Description || '', ratio: f['Aspect Ratio'] || '',
-    places: f.Places || [], styles: f.Styles || [],
-    tags: (f.Tags || '').split(',').map((t) => t.trim()).filter(Boolean),
+    places: f.Places || [], styles: f.Styles || [], tags: list(f.Tags),
     note: f['Edition Note'] || '', slider: !!f['Home Slider'], order: f['Sort Order'] ?? 9999,
     attachment: f.Image?.[0], srcUrl: f['Source URL'],
-  })).filter((p) => p.title && p.slug).sort((a, b) => a.order - b.order);
+  };
+}
+// A record from the thephotos.co.uk base (read-only, filtered by an Airtable view).
+function fromPhotosSite(f, i) {
+  const id = String(f['Photo ID'] ?? '').trim();
+  const loc = list(f.Location)[0], region = list(f.Region)[0], country = list(f.Country);
+  const who = list(f.Photographer)[0] || 'Robin Nisbet';
+  const att = Array.isArray(f.Image) ? f.Image[0] : undefined;
+  return {
+    title: f.Title, slug: slugify(`${f.Title || ''} ${id}`), desc: f.Description || f['Short Description'] || '', ratio: '',
+    places: country, styles: [], tags: list(f.Tags), note: '', slider: false, order: 10000 + i,
+    attachment: att, srcUrl: undefined, sampleRatio: f._sample,
+    locationLine: [loc, region, country[0]].filter(Boolean).join(', '),
+    photoUrl: id ? `${PHOTOS_SITE}/${id}/${[f.Title, loc, region, country[0], who].filter(Boolean).map(caseSlug).join('-')}` : '',
+  };
+}
+
+async function loadPhotos() {
+  const read = async (f) => JSON.parse(await fs.readFile(path.join(ROOT, f), 'utf8'));
+  const main = SAMPLE ? await read('data/sample.json') : await fetchAirtable(process.env.AIRTABLE_BASE_ID, process.env.AIRTABLE_TABLE || 'Images');
+  const own = main.map((r) => fromPortfolio(r.fields)).filter((p) => p.title && p.slug).sort((a, b) => a.order - b.order);
+  let extra = [];
+  if (SAMPLE) extra = await read('data/sample-photos.json');
+  else if (process.env.PHOTOS_BASE_ID) extra = await fetchAirtable(process.env.PHOTOS_BASE_ID, process.env.PHOTOS_TABLE || 'Photos', process.env.PHOTOS_VIEW || 'Portfolio');
+  const taken = new Set(own.map((p) => p.slug));
+  const imported = extra.map((r, i) => fromPhotosSite(r.fields, i)).filter((p) => p.title && p.slug).map((p) => {
+    while (taken.has(p.slug)) p.slug += '-x'; taken.add(p.slug); return p;
+  });
+  if (imported.length) console.log(`  + ${imported.length} photos imported from the thephotos.co.uk base`);
+  return [...own, ...imported];
 }
 
 // ---------- images ----------
 const SAMPLE_DIMS = { Square: [1400, 1400], Panoramic: [2400, 800], Landscape: [2100, 1400], Portrait: [1050, 1400] };
 async function placeholder(p) {
-  const [w, h] = SAMPLE_DIMS[p.ratio.split(' ')[0]] || [2100, 1400];
+  const [w, h] = SAMPLE_DIMS[(p.ratio || p.sampleRatio || '').split(' ')[0]] || [2100, 1400];
   const hue = parseInt(crypto.createHash('md5').update(p.slug).digest('hex').slice(0, 4), 16) % 360;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${hue},35%,62%)"/><stop offset="1" stop-color="hsl(${(hue + 40) % 360},40%,28%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`;
   return sharp(Buffer.from(svg)).jpeg().toBuffer();
@@ -71,6 +104,7 @@ async function processPhoto(p) {
   const large = await base.clone().resize({ width: 2000, withoutEnlargement: true }).webp({ quality: 82 }).toBuffer({ resolveWithObject: true });
   const thumb = await base.clone().resize({ width: 900, withoutEnlargement: true }).webp({ quality: 78 }).toBuffer({ resolveWithObject: true });
   await write(`img/${p.slug}-2000.webp`, large.data); await write(`img/${p.slug}-900.webp`, thumb.data);
+  if (!p.ratio) { const r = large.info.width / large.info.height; p.ratio = r >= 2.4 ? 'Panoramic (3:1)' : Math.abs(r - 1) < 0.1 ? 'Square (1:1)' : r > 1 ? 'Landscape (3:2)' : 'Portrait (3:4)'; }
   Object.assign(p, { w: large.info.width, h: large.info.height, tw: thumb.info.width });
   return true;
 }
@@ -83,7 +117,7 @@ async function pool(items, n, fn) {
 // ---------- templates ----------
 const nav = [['/', 'Home'], ['/images/', 'Images'], ['/about/', 'About'], ['/norfolk-island-book/', 'Norfolk Island book'], ['/contact/', 'Contact']];
 const pageUrls = [];
-let logoFile = null; // set from public/assets/logo.(svg|png|webp)
+let logoFile = null, logoLight = null; // from public/assets/logo.* (dark) and logo-light.* (for the dark footer)
 
 function layout({ title, description, path: p, body, image }) {
   pageUrls.push(p);
@@ -100,14 +134,14 @@ function layout({ title, description, path: p, body, image }) {
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
-  ${logoFile ? `<a class="brand" href="/" aria-label="Robin Nisbet, home"><img src="/assets/${logoFile}" alt="Robin Nisbet ${esc(site.tagline)}" height="46"></a>` : `<a class="brand brand--text" href="/">Robin Nisbet</a>`}
+  ${logoFile ? `<a class="brand" href="/" aria-label="Robin Nisbet, home"><img src="/assets/${logoFile}" alt="Robin Nisbet ${esc(site.tagline)}" height="28"></a>` : `<a class="brand brand--text" href="/">Robin Nisbet</a>`}
   <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
   <nav id="nav" aria-label="Main">${nav.map(([h, l]) => `<a href="${h}"${h === p || (h !== '/' && p.startsWith(h)) ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
 </header>
 <main id="main">${body}</main>
 <footer class="site-footer">
   <div class="foot-grid">
-    <div>${logoFile ? `<img class="foot-logo" src="/assets/${logoFile}" alt="Robin Nisbet" height="52">` : `<p class="foot-brand">Robin Nisbet</p>`}<p>${esc(site.tagline)}</p></div>
+    <div>${logoFile ? `<img class="foot-logo${logoLight ? '' : ' foot-logo--invert'}" src="/assets/${logoLight || logoFile}" alt="Robin Nisbet" height="30">` : `<p class="foot-brand">Robin Nisbet</p>`}<p>${esc(site.tagline)}</p></div>
     <nav aria-label="Footer">${nav.map(([h, l]) => `<a href="${h}">${l}</a>`).join('')}<a href="${site.instagram}" rel="noopener">Instagram ${esc(site.instagramHandle)}</a></nav>
     <div><p class="foot-label">Partners</p><ul class="partners">${partners.map((x) => `<li>${x.url ? `<a href="${x.url}" rel="noopener">${esc(x.name)}</a>` : esc(x.name)}</li>`).join('')}</ul></div>
   </div>
@@ -124,9 +158,9 @@ const imgTag = (p, { sizes = '100vw', eager = false } = {}) =>
 
 function slider(list, cls, label) {
   if (!list.length) return '';
-  return `<section class="slider ${cls}" data-slider aria-roledescription="carousel" aria-label="${label}"><div class="slides">${list.map((p, i) =>
-    `<a class="slide${i ? '' : ' is-active'}" href="/images/${p.slug}/"${i ? ' aria-hidden="true" tabindex="-1"' : ''}>${imgTag(p, { sizes: '100vw', eager: i === 0 })}</a>`).join('')}</div>
-  <div class="dots">${list.map((p, i) => `<button type="button" aria-label="Show ${esc(p.title)}"${i ? '' : ' aria-current="true"'}></button>`).join('')}</div></section>`;
+  return `<div class="slider ${cls}" data-slider role="region" aria-roledescription="carousel" aria-label="${label}"><div class="slider-frame"><div class="slides">${list.map((p, i) =>
+    `<a class="slide${i ? '' : ' is-active'}" href="/images/${p.slug}/"${i ? ' aria-hidden="true" tabindex="-1"' : ''}>${imgTag(p, { sizes: '100vw', eager: i === 0 })}</a>`).join('')}</div></div>
+  <div class="dots">${list.map((p, i) => `<button type="button" aria-label="Show ${esc(p.title)}"${i ? '' : ' aria-current="true"'}></button>`).join('')}</div></div>`;
 }
 const strip = (list, label) => `<ul class="strip" aria-label="${label}" tabindex="0">${list.map((p) => `<li><a href="/images/${p.slug}/">${imgTag(p, { sizes: '(max-width:700px) 80vw, 600px' })}<span>${esc(p.title)}</span></a></li>`).join('')}</ul>`;
 
@@ -138,7 +172,7 @@ function homePage(photos) {
   const allPortrait = photos.filter((p) => p.ratio.startsWith('Portrait')).slice(0, 30);
   return layout({
     title: c.title, description: c.description, path: '/', image: pano[0] && `/img/${pano[0].slug}-2000.webp`,
-    body: `${slider(pano, 'slider--pano', 'Featured panoramic photographs')}${slider(square, 'slider--square', 'Featured square photographs')}
+    body: `<section class="hero-band"><div class="wrap">${slider(pano, 'slider--pano', 'Featured panoramic photographs')}${slider(square, 'slider--square', 'Featured square photographs')}</div></section>
 <section class="intro wrap"><h1>Robin Nisbet</h1><p class="kicker">${esc(site.tagline)}</p><p class="lede">${esc(c.intro)}</p></section>
 <section class="panels">
   <div class="panel panel--light"><div><p>${esc(c.panelA)}</p><a class="btn" href="/about/">Learn more about Robin</a></div></div>
@@ -182,8 +216,8 @@ function photoPage(p, i, photos) {
     title: `${p.title} | Robin Nisbet`, description: (p.desc.split('\n')[0] || `${p.title}, landscape photography by Robin Nisbet.`).slice(0, 200),
     path: `/images/${p.slug}/`, image: `/img/${p.slug}-2000.webp`,
     body: `<article class="photo wrap"><figure>${imgTag(p, { sizes: '(max-width:1200px) 100vw, 1200px', eager: true })}</figure>
-<div class="photo-info"><h1>${esc(p.title)}</h1>${p.desc ? `<h2 class="small">About this image</h2>${paras(p.desc)}` : ''}${p.note ? `<p class="edition">${esc(p.note)}</p>` : ''}${chips ? `<ul class="chips">${chips}</ul>` : ''}
-<p><a class="btn" href="/contact/?subject=${subject}">Enquire about this image</a></p></div>
+<div class="photo-info"><h1>${esc(p.title)}</h1>${p.locationLine ? `<p class="loc">${esc(p.locationLine)}</p>` : ''}${p.desc ? `<h2 class="small">About this image</h2>${paras(p.desc)}` : ''}${p.note ? `<p class="edition">${esc(p.note)}</p>` : ''}${chips ? `<ul class="chips">${chips}</ul>` : ''}
+<p class="actions"><a class="btn" href="/contact/?subject=${subject}">Enquire about this image</a>${p.photoUrl ? `<a class="btn btn--ghost" href="${p.photoUrl}" rel="noopener">Find this location</a>` : ''}</p></div>
 <nav class="pager" aria-label="More images"><a href="/images/${prev.slug}/" rel="prev">Previous: ${esc(prev.title)}</a><a href="/images/">All images</a><a href="/images/${next.slug}/" rel="next">Next: ${esc(next.title)}</a></nav></article>`,
   });
 }
@@ -259,6 +293,7 @@ await copyDir(path.join(ROOT, 'public'), DIST);
 const wanted = Object.values(img);
 const haveAssets = new Set(await fs.readdir(path.join(DIST, 'assets')).catch(() => []));
 logoFile = ['logo.svg', 'logo.png', 'logo.webp'].find((f) => haveAssets.has(f)) || null;
+logoLight = ['logo-light.svg', 'logo-light.png', 'logo-light.webp'].find((f) => haveAssets.has(f)) || null;
 if (!logoFile) console.warn('  ! No logo found: add public/assets/logo.png (or .svg) to use the logo in the header and footer.');
 const missing = wanted.filter((f) => !haveAssets.has(f));
 if (missing.length) console.warn(`  ! ${missing.length} page images missing from public/assets - run "npm run fetch-assets" (see README).`);
