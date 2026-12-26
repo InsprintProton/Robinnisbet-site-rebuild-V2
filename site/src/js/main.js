@@ -65,6 +65,40 @@
     apply();
   }
 
+
+  // carousels: arrow buttons (shown only when there is more to scroll to)
+  document.querySelectorAll('[data-carousel]').forEach((c) => {
+    const s = c.querySelector('.strip'), prev = c.querySelector('.car-prev'), next = c.querySelector('.car-next');
+    const update = () => {
+      const max = s.scrollWidth - s.clientWidth - 1;
+      prev.hidden = next.hidden = max <= 0;
+      prev.disabled = s.scrollLeft <= 0; next.disabled = s.scrollLeft >= max;
+    };
+    const go = (d) => s.scrollBy({ left: d * s.clientWidth * 0.85, behavior: reduce ? 'auto' : 'smooth' });
+    prev.addEventListener('click', () => go(-1)); next.addEventListener('click', () => go(1));
+    s.addEventListener('scroll', update, { passive: true }); addEventListener('resize', update);
+    s.querySelectorAll('img').forEach((i) => i.addEventListener('load', update));
+    update();
+  });
+
+  // lightbox for links marked data-lightbox
+  const links = [...document.querySelectorAll('a[data-lightbox]')];
+  if (links.length && typeof HTMLDialogElement === 'function') {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'lightbox'; dlg.setAttribute('aria-label', 'Image viewer');
+    dlg.innerHTML = '<button class="lb-close" type="button" aria-label="Close">&times;</button><button class="lb-nav lb-prev" type="button" aria-label="Previous image">&#8249;</button><figure><img alt=""><figcaption></figcaption></figure><button class="lb-nav lb-next" type="button" aria-label="Next image">&#8250;</button>';
+    document.body.append(dlg);
+    const pic = dlg.querySelector('img'), cap = dlg.querySelector('figcaption');
+    let group = [], i = 0;
+    const show = (n) => { i = (n + group.length) % group.length; const a = group[i]; pic.src = a.href; pic.alt = a.dataset.alt || ''; cap.textContent = a.dataset.caption || ''; dlg.classList.toggle('single', group.length < 2); };
+    links.forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); group = links.filter((x) => x.dataset.lightbox === a.dataset.lightbox); show(group.indexOf(a)); dlg.showModal(); }));
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg || e.target.tagName === 'FIGURE' || e.target.closest('.lb-close')) dlg.close();
+      else if (e.target.closest('.lb-prev')) show(i - 1); else if (e.target.closest('.lb-next')) show(i + 1);
+    });
+    dlg.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') show(i - 1); if (e.key === 'ArrowRight') show(i + 1); });
+  }
+
   // contact form: prefill subject from ?subject=
   const subj = document.querySelector('[data-subject]');
   if (subj) subj.value = new URLSearchParams(location.search).get('subject') || '';
