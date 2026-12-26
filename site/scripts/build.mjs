@@ -129,7 +129,7 @@ function layout({ title, description, path: p, body, image }) {
 <link rel="canonical" href="${site.url}${p}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="website"><meta property="og:url" content="${site.url}${p}">${og ? `<meta property="og:image" content="${og}"><meta name="twitter:card" content="summary_large_image">` : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Poppins:wght@300;400;600;700&display=swap">
 <link rel="stylesheet" href="/css/style.css">
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
@@ -162,7 +162,11 @@ function slider(list, cls, label) {
     `<a class="slide${i ? '' : ' is-active'}" href="/images/${p.slug}/"${i ? ' aria-hidden="true" tabindex="-1"' : ''}>${imgTag(p, { sizes: '100vw', eager: i === 0 })}</a>`).join('')}</div></div>
   <div class="dots">${list.map((p, i) => `<button type="button" aria-label="Show ${esc(p.title)}"${i ? '' : ' aria-current="true"'}></button>`).join('')}</div></div>`;
 }
-const strip = (list, label) => `<ul class="strip" aria-label="${label}" tabindex="0">${list.map((p) => `<li><a href="/images/${p.slug}/">${imgTag(p, { sizes: '(max-width:700px) 80vw, 600px' })}<span>${esc(p.title)}</span></a></li>`).join('')}</ul>`;
+const CHEV_L = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>', CHEV_R = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const strip = (list, label, cls = '') => {
+  const sizes = cls ? '(max-width:640px) 86vw, (max-width:1100px) 50vw, 420px' : '(max-width:700px) 80vw, 600px';
+  return `<div class="carousel" data-carousel><button type="button" class="car-btn car-prev" aria-label="Scroll left" hidden>${CHEV_L}</button><ul class="strip${cls ? ' ' + cls : ''}" aria-label="${label}" tabindex="0">${list.map((p) => `<li><a href="/images/${p.slug}/">${imgTag(p, { sizes })}<span>${esc(p.title)}</span></a></li>`).join('')}</ul><button type="button" class="car-btn car-next" aria-label="Scroll right" hidden>${CHEV_R}</button></div>`;
+};
 
 function homePage(photos) {
   const c = copy.home;
@@ -181,9 +185,9 @@ function homePage(photos) {
   <div class="panel panel--dark"><div><img class="sig" src="${asset(img.signature)}" alt="Robin Nisbet" width="500" height="150"><p>${esc(c.panelB)}</p></div></div>
 </section>
 <h2 class="band-title wrap">${esc(c.bandTitle)}</h2>
-<section class="band" style="--hero:url('${asset(img.homeBand)}')" aria-hidden="true"></section>
+<section class="wrap"><div class="band" style="--hero:url('${asset(img.homeBand)}')" aria-hidden="true"></div></section>
 <section class="wrap prose"><h2>${esc(c.goodImageTitle)}</h2>${c.goodImage.map((t) => `<p>${esc(t)}</p>`).join('')}<blockquote>${esc(c.quote)}</blockquote></section>
-<section class="wrap reel"><h2>Panoramic images <small>3:1</small></h2>${strip(allPano, 'Panoramic images')}<a class="btn" href="/images/?ratio=panoramic">View panoramic images</a></section>
+<section class="wrap reel"><h2>Panoramic images <small>3:1</small></h2>${strip(allPano, 'Panoramic images', 'strip--pano')}<a class="btn" href="/images/?ratio=panoramic">View panoramic images</a></section>
 <section class="wrap reel"><h2>Portrait images <small>3:4</small></h2>${strip(allPortrait, 'Portrait images')}<a class="btn" href="/images/?ratio=portrait">View portrait images</a></section>`,
   });
 }
@@ -195,8 +199,8 @@ function filterBar(photos) {
     ['place', 'Place', uniq(photos.flatMap((p) => p.places)).sort().map((v) => [slugify(v), v])],
     ['style', 'Style', uniq(photos.flatMap((p) => p.styles)).sort().map((v) => [slugify(v), v])],
   ];
-  return `<div class="filters" role="group" aria-label="Filter images"><button type="button" class="chip" data-reset aria-pressed="true">All images</button>${groups.map(([g, label, opts]) =>
-    `<div class="fgroup" data-group="${g}"><span class="flabel">${label}</span>${opts.map(([v, l]) => `<button type="button" class="chip" data-value="${v}" aria-pressed="false">${esc(l)}</button>`).join('')}</div>`).join('')}</div>`;
+  return `<p class="filter-title">Filter by category</p><div class="filters" role="group" aria-label="Filter images"><button type="button" class="chip" data-reset aria-pressed="true">All</button>${groups.map(([g, label, opts]) =>
+    `<div class="fgroup" data-group="${g}"><span class="flabel">${label}: </span>${opts.map(([v, l]) => `<button type="button" class="chip" data-value="${v}" aria-pressed="false">${esc(l)}</button>`).join('')}</div>`).join('')}</div>`;
 }
 function imagesPage(photos) {
   const c = copy.images;
@@ -232,8 +236,8 @@ function aboutPage(photos) {
 <div class="prose"><h2>Biography</h2>${c.bio.map((t) => `<p>${esc(t)}</p>`).join('')}<p><a href="${c.bioLink.url}" rel="noopener">${esc(c.bioLink.text)}</a></p></div></section>
 <section class="quote-band"><div class="wrap prose"><h2>${esc(c.whyTitle)}</h2><blockquote>${esc(c.why)}</blockquote></div></section>
 <section class="wrap reel"><h2>Landscape images <small>3:2</small></h2>${strip(land, 'Landscape images')}<a class="btn" href="/images/?ratio=landscape">View landscape images</a></section>
-<section class="wrap split split--flip"><div class="prose"><h2>Instagram</h2><p><a href="${site.instagram}" rel="noopener">${esc(site.instagramHandle)}</a></p><p>${esc(c.instagramText)}</p><blockquote>${esc(c.quote2)}</blockquote></div>
-<figure class="portrait"><img src="${asset(img.portraitSeacliff)}" alt="Robin Nisbet at Seacliff" width="800" height="800" loading="lazy"></figure></section>
+<section class="band-grey"><div class="wrap split split--flip"><div class="prose"><h2>Instagram</h2><p><a href="${site.instagram}" rel="noopener">${esc(site.instagramHandle)}</a></p><p>${esc(c.instagramText)}</p><blockquote>${esc(c.quote2)}</blockquote></div>
+<figure class="portrait"><img src="${asset(img.portraitSeacliff)}" alt="Robin Nisbet at Seacliff" width="800" height="800" loading="lazy"></figure></div></section>
 <section class="wrap prose centered"><h2>Norfolk Island book</h2><p>${esc(c.bookNote)}</p><a class="btn" href="/norfolk-island-book/">About the book</a></section>`,
   });
 }
@@ -245,11 +249,11 @@ function bookPage(photos) {
   return layout({
     title: c.title, description: c.description, path: '/norfolk-island-book/', image: asset(img.bookCover),
     body: `${hero(img.heroBook, c.heading, c.by)}
-<section class="wrap split"><figure class="portrait"><img src="${asset(img.bookCover)}" alt="Cover of Norfolk Island: South Pacific" width="800" height="800" loading="lazy"></figure>
+<section class="wrap split"><figure class="portrait"><a href="${asset(img.bookCover)}" data-lightbox="book" data-caption="Norfolk Island: South Pacific, cover" data-alt="Cover of Norfolk Island: South Pacific"><img src="${asset(img.bookCover)}" alt="Cover of Norfolk Island: South Pacific" width="800" height="800" loading="lazy"></a></figure>
 <div class="prose"><p class="lede">${esc(c.intro)}</p><h2>${esc(c.callout)}</h2><p class="avail">${esc(c.available)}</p><p>${esc(c.spec)}</p><a class="btn" href="/contact/?subject=${encodeURIComponent('Norfolk Island book')}">Contact us to order</a></div></section>
 ${land.length ? `<section class="wrap reel"><h2>Some of Robin’s imagery <small>3:2</small></h2>${strip(land, 'Norfolk Island landscape images')}<a class="btn" href="/images/?place=norfolk-island">View Norfolk Island images</a></section>` : ''}
 <section class="quote-band"><div class="wrap prose">${c.quote.map((t) => `<blockquote>${esc(t)}</blockquote>`).join('')}<p>${esc(c.body)}</p></div></section>
-<section class="wrap gallery-pair"><img src="${asset(img.bookPages1)}" alt="Sample pages from the book" width="1200" height="800" loading="lazy"><img src="${asset(img.bookPages2)}" alt="Sample pages from the book" width="1200" height="800" loading="lazy"></section>
+<section class="wrap gallery-pair"><a href="${asset(img.bookPages1)}" data-lightbox="book" data-caption="Sample pages from the book" data-alt="Sample pages from the book"><img src="${asset(img.bookPages1)}" alt="Sample pages from the book" width="1200" height="800" loading="lazy"></a><a href="${asset(img.bookPages2)}" data-lightbox="book" data-caption="Sample pages from the book" data-alt="Sample pages from the book"><img src="${asset(img.bookPages2)}" alt="Sample pages from the book" width="1200" height="800" loading="lazy"></a></section>
 ${sq.length ? `<section class="wrap reel"><h2>Norfolk Island images <small>1:1</small></h2>${strip(sq, 'Norfolk Island square images')}</section>` : ''}`,
   });
 }
@@ -266,7 +270,7 @@ function contactPage(photos) {
 <label>Name<input name="name" required autocomplete="name"></label><label>Email<input type="email" name="email" required autocomplete="email"></label>
 <label>Subject<input name="subject" data-subject></label><label>Message<textarea name="message" rows="7" required></textarea></label>
 <button class="btn btn--solid" type="submit">Send message</button></form></section>
-${pano.length ? `<section class="wrap reel"><h2>More panoramic images <small>3:1</small></h2>${strip(pano, 'Panoramic images')}<a class="btn" href="/images/?ratio=panoramic">View images</a></section>` : ''}`,
+${pano.length ? `<section class="wrap reel"><h2>More panoramic images <small>3:1</small></h2>${strip(pano, 'Panoramic images', 'strip--pano')}<a class="btn" href="/images/?ratio=panoramic">View images</a></section>` : ''}`,
   });
 }
 

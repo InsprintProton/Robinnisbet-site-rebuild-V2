@@ -34,7 +34,7 @@
     const params = new URLSearchParams(location.search);
     Object.keys(state).forEach((k) => { state[k] = params.get(k) || ''; });
 
-    const colCount = () => { const w = grid.clientWidth; return w < 560 ? 1 : w < 900 ? 2 : w < 1400 ? 3 : 4; };
+    const colCount = () => { const w = grid.clientWidth; return w < 560 ? 1 : w < 900 ? 2 : w < 1100 ? 3 : 4; };
     const matches = (t) => (!state.ratio || t.dataset.ratio === state.ratio) && (!state.place || t.dataset.place.split(' ').includes(state.place)) && (!state.style || t.dataset.style.split(' ').includes(state.style));
     let lastCols = 0, shown = [];
 
@@ -74,7 +74,11 @@
       prev.hidden = next.hidden = max <= 0;
       prev.disabled = s.scrollLeft <= 0; next.disabled = s.scrollLeft >= max;
     };
-    const go = (d) => s.scrollBy({ left: d * s.clientWidth * 0.85, behavior: reduce ? 'auto' : 'smooth' });
+    const go = (d) => {
+      const li = s.querySelector('li'), step = li ? li.offsetWidth + 14 : 0;
+      const page = s.classList.contains('strip--pano') && step ? Math.max(1, Math.floor(s.clientWidth / step)) * step : s.clientWidth * 0.85;
+      s.scrollBy({ left: d * page, behavior: reduce ? 'auto' : 'smooth' });
+    };
     prev.addEventListener('click', () => go(-1)); next.addEventListener('click', () => go(1));
     s.addEventListener('scroll', update, { passive: true }); addEventListener('resize', update);
     s.querySelectorAll('img').forEach((i) => i.addEventListener('load', update));
