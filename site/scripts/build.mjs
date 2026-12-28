@@ -13,6 +13,7 @@ const SAMPLE = process.argv.includes('--sample');
 try { process.loadEnvFile?.(path.join(ROOT, '.env')); } catch {}
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const paras = (text) => String(text || '').split(/\n\s*\n/).map((p) => `<p>${esc(p.trim()).replace(/\n/g, '<br>')}</p>`).join('');
 const write = async (rel, content) => { const f = path.join(DIST, rel); await fs.mkdir(path.dirname(f), { recursive: true }); await fs.writeFile(f, content); };
@@ -117,6 +118,8 @@ async function pool(items, n, fn) {
 // ---------- templates ----------
 const nav = [['/', 'Home'], ['/images/', 'Images'], ['/about/', 'About'], ['/norfolk-island-book/', 'Norfolk Island book'], ['/contact/', 'Contact']];
 const pageUrls = [];
+const searchText = (p) => norm([p.title, ...p.tags, ...p.places, ...p.styles, p.locationLine, p.ratio.split(' ')[0], p.desc.replace(/\s+/g, ' ').slice(0, 300)].filter(Boolean).join(' '));
+const SEARCH_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 let logoFile = null, logoLight = null; // from public/assets/logo.* (dark) and logo-light.* (for the dark footer)
 
 function layout({ title, description, path: p, body, image }) {
@@ -133,10 +136,10 @@ function layout({ title, description, path: p, body, image }) {
 <link rel="stylesheet" href="/css/style.css">
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
+<div class="search-bar" id="search-bar" hidden><div class="search-inner"><form role="search" action="/images/" method="get">${SEARCH_ICON}<input type="search" name="q" placeholder="Search images" aria-label="Search images" autocomplete="off"><button type="button" class="search-close" aria-label="Close search">&times;</button></form></div><div class="search-results" aria-live="polite"></div></div>
 <header class="site-header">
   ${logoFile ? `<a class="brand" href="/" aria-label="Robin Nisbet, home"><img src="/assets/${logoFile}" alt="Robin Nisbet ${esc(site.tagline)}" height="28"></a>` : `<a class="brand brand--text" href="/">Robin Nisbet</a>`}
-  <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
-  <nav id="nav" aria-label="Main">${nav.map(([h, l]) => `<a href="${h}"${h === p || (h !== '/' && p.startsWith(h)) ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
+  <div class="header-right"><nav id="nav" aria-label="Main">${nav.map(([h, l]) => `<a href="${h}"${h === p || (h !== '/' && p.startsWith(h)) ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav><button class="search-toggle" type="button" aria-label="Search" aria-expanded="false" aria-controls="search-bar" hidden>${SEARCH_ICON}</button><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav">Menu</button></div>
 </header>
 <main id="main">${body}</main>
 <footer class="site-footer">
@@ -179,7 +182,7 @@ function homePage(photos) {
     body: `<section class="hero-band"><div class="wrap">${slider(pano, 'slider--pano', 'Featured panoramic photographs')}${slider(square, 'slider--square', 'Featured square photographs')}</div></section>
 <section class="intro wrap"><h1>Robin Nisbet</h1><p class="kicker">${esc(site.tagline)}</p><p class="lede">${esc(c.intro)}</p></section>
 <section class="panels">
-  <div class="panel panel--light"><div><p>${esc(c.panelA)}</p><a class="btn" href="/about/">Learn more about Robin</a></div></div>
+  <div class="panel panel--light"><div>${logoFile ? `<img class="panel-logo" src="/assets/${logoFile}" alt="Robin Nisbet" width="1000" height="100">` : ''}<p>${esc(c.panelA)}</p><a class="btn" href="/about/">Learn more about Robin</a></div></div>
   <div class="panel panel--photo" style="--bg:url('${asset(img.homeEilean)}')" role="img" aria-label="Eilean Donan Castle, Scotland"></div>
   <div class="panel panel--photo" style="--bg:url('${asset(img.homeCamera)}')" role="img" aria-label="Robin Nisbet holding a camera"></div>
   <div class="panel panel--dark"><div><img class="sig" src="${asset(img.signature)}" alt="Robin Nisbet" width="500" height="150"><p>${esc(c.panelB)}</p></div></div>
@@ -206,22 +209,29 @@ function imagesPage(photos) {
   const c = copy.images;
   return layout({
     title: c.title, description: c.description, path: '/images/',
-    body: `${hero(img.heroImages, 'The images', c.intro)}<section class="wrap gallery-wrap">${filterBar(photos)}<p class="count" aria-live="polite" data-count></p>
-<div class="masonry" data-masonry>${photos.map((p) => `<a class="tile" href="/images/${p.slug}/" data-ar="${(p.h / p.w).toFixed(4)}" data-ratio="${slugify(p.ratio.split(' ')[0])}" data-place="${p.places.map(slugify).join(' ')}" data-style="${p.styles.map(slugify).join(' ')}">${imgTag(p, { sizes: '(max-width:560px) 100vw, (max-width:900px) 50vw, (max-width:1400px) 33vw, 25vw' })}<span class="cap">${esc(p.title)}</span></a>`).join('')}</div>
+    body: `${hero(img.heroImages, 'The images', c.intro)}<section class="wrap gallery-wrap">${filterBar(photos)}<p class="count" aria-live="polite"><span data-count></span> <button type="button" class="linkbtn" data-clearq hidden>Clear search</button></p>
+<div class="masonry" data-masonry>${photos.map((p) => `<a class="tile" href="/images/${p.slug}/" data-search="${esc(searchText(p))}" data-ar="${(p.h / p.w).toFixed(4)}" data-ratio="${slugify(p.ratio.split(' ')[0])}" data-place="${p.places.map(slugify).join(' ')}" data-style="${p.styles.map(slugify).join(' ')}">${imgTag(p, { sizes: '(max-width:560px) 100vw, (max-width:900px) 50vw, (max-width:1400px) 33vw, 25vw' })}<span class="cap">${esc(p.title)}</span></a>`).join('')}</div>
 <p class="empty" data-empty hidden>No images match those filters. Choose “All images” to start again.</p></section>`,
   });
 }
 
 function photoPage(p, i, photos) {
   const prev = photos[(i - 1 + photos.length) % photos.length], next = photos[(i + 1) % photos.length];
-  const chips = [...p.places, ...p.styles, ...p.tags].map((t) => `<li>${esc(t)}</li>`).join('');
   const subject = encodeURIComponent(`Print enquiry: ${p.title}`);
+  const isPano = p.ratio.startsWith('Panoramic');
+  const m = p.ratio.match(/^(\w+)\s*\((.+)\)/);
+  const category = [m ? `${m[2]} Ratio - ${m[1]}` : p.ratio, ...p.places, ...p.styles].filter(Boolean).join(', ');
+  const meta = `<h2 class="label">© Robin Nisbet</h2><h2 class="label">Category</h2><div class="val"><p>${esc(category)}</p></div>${p.tags.length ? `<h2 class="label">Tags</h2><div class="val"><p>${esc(p.tags.join(', '))}</p></div>` : ''}${p.locationLine ? `<h2 class="label">Location</h2><div class="val"><p>${esc(p.locationLine)}</p></div>` : ''}${p.note ? `<h2 class="label">Edition</h2><div class="val"><p>${esc(p.note)}</p></div>` : ''}`;
+  const about = `${p.desc ? `<h2 class="label">About this image</h2><div class="val">${paras(p.desc)}</div>` : ''}<hr class="rule"><div class="val"><p>${esc(copy.photo.legal)}</p></div><p class="actions"><a class="btn" href="/contact/?subject=${subject}">Enquire about this image</a>${p.photoUrl ? `<a class="btn btn--ghost" href="${p.photoUrl}" rel="noopener">Find this location</a>` : ''}</p>`;
+  const fig = (sizes) => `<figure>${imgTag(p, { sizes, eager: true })}</figure>`;
+  const layout_ = isPano
+    ? `${fig('(max-width:1320px) 100vw, 1320px')}<div class="photo-lower"><div>${about}</div><div>${meta}</div></div>`
+    : `<div class="photo-layout">${fig('(max-width:900px) 100vw, 60vw')}<div>${meta}${about}</div></div>`;
   return layout({
     title: `${p.title} | Robin Nisbet`, description: (p.desc.split('\n')[0] || `${p.title}, landscape photography by Robin Nisbet.`).slice(0, 200),
     path: `/images/${p.slug}/`, image: `/img/${p.slug}-2000.webp`,
-    body: `<article class="photo wrap"><figure>${imgTag(p, { sizes: '(max-width:1200px) 100vw, 1200px', eager: true })}</figure>
-<div class="photo-info"><h1>${esc(p.title)}</h1>${p.locationLine ? `<p class="loc">${esc(p.locationLine)}</p>` : ''}${p.desc ? `<h2 class="small">About this image</h2>${paras(p.desc)}` : ''}${p.note ? `<p class="edition">${esc(p.note)}</p>` : ''}${chips ? `<ul class="chips">${chips}</ul>` : ''}
-<p class="actions"><a class="btn" href="/contact/?subject=${subject}">Enquire about this image</a>${p.photoUrl ? `<a class="btn btn--ghost" href="${p.photoUrl}" rel="noopener">Find this location</a>` : ''}</p></div>
+    body: `<section class="title-band"><div class="wrap"><h1>${esc(p.title)}</h1></div></section>
+<article class="photo wrap">${layout_}
 <nav class="pager" aria-label="More images"><a href="/images/${prev.slug}/" rel="prev">Previous: ${esc(prev.title)}</a><a href="/images/">All images</a><a href="/images/${next.slug}/" rel="next">Next: ${esc(next.title)}</a></nav></article>`,
   });
 }
@@ -311,6 +321,7 @@ await write('contact/index.html', contactPage(photos));
 await write('contact/thanks/index.html', thanksPage());
 await write('404.html', notFoundPage());
 const urls = [...new Set(pageUrls)].filter((u) => u !== '/404.html' && u !== '/contact/thanks/');
+await write('search-index.json', JSON.stringify(photos.map((p) => ({ t: p.title, s: p.slug, k: searchText(p), r: p.ratio.split(' ')[0] }))));
 await write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${site.url}${u}</loc></url>`).join('')}</urlset>`);
 await write('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${site.url}/sitemap.xml\n`);
 console.log(`Done. ${urls.length} pages written to dist/.`);

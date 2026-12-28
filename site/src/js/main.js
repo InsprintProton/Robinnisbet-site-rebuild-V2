@@ -1,5 +1,7 @@
 (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const words = (s) => norm(s).split(/\s+/).filter(Boolean);
 
   // mobile nav
   const toggle = document.querySelector('.nav-toggle'), nav = document.getElementById('nav');
@@ -30,12 +32,13 @@
   if (grid) {
     const tiles = [...grid.children], filters = document.querySelector('.filters');
     const count = document.querySelector('[data-count]'), empty = document.querySelector('[data-empty]');
-    const state = { ratio: '', place: '', style: '' };
+    const state = { ratio: '', place: '', style: '', q: '' };
+    const clearq = document.querySelector('[data-clearq]');
     const params = new URLSearchParams(location.search);
     Object.keys(state).forEach((k) => { state[k] = params.get(k) || ''; });
 
     const colCount = () => { const w = grid.clientWidth; return w < 560 ? 1 : w < 900 ? 2 : w < 1100 ? 3 : 4; };
-    const matches = (t) => (!state.ratio || t.dataset.ratio === state.ratio) && (!state.place || t.dataset.place.split(' ').includes(state.place)) && (!state.style || t.dataset.style.split(' ').includes(state.style));
+    const matches = (t) => (!state.ratio || t.dataset.ratio === state.ratio) && (!state.place || t.dataset.place.split(' ').includes(state.place)) && (!state.style || t.dataset.style.split(' ').includes(state.style)) && (!state.q || words(state.q).every((w) => t.dataset.search.includes(w)));
     let lastCols = 0, shown = [];
 
     const layout = () => {
@@ -47,10 +50,11 @@
     };
     const apply = () => {
       shown = tiles.filter(matches);
-      count.textContent = `Showing ${shown.length} of ${tiles.length} images`;
+      count.textContent = `Showing ${shown.length} of ${tiles.length} images${state.q ? ` for “${state.q}”` : ''}`;
+      if (clearq) clearq.hidden = !state.q;
       empty.hidden = shown.length > 0;
       filters.querySelectorAll('[data-value]').forEach((b) => b.setAttribute('aria-pressed', state[b.closest('[data-group]').dataset.group] === b.dataset.value));
-      filters.querySelector('[data-reset]').setAttribute('aria-pressed', !state.ratio && !state.place && !state.style);
+      filters.querySelector('[data-reset]').setAttribute('aria-pressed', !state.ratio && !state.place && !state.style && !state.q);
       const q = new URLSearchParams(Object.entries(state).filter(([, v]) => v)).toString();
       history.replaceState(null, '', location.pathname + (q ? `?${q}` : ''));
       layout();
@@ -61,6 +65,7 @@
       else { const g = b.closest('[data-group]').dataset.group; state[g] = state[g] === b.dataset.value ? '' : b.dataset.value; }
       apply();
     });
+    clearq?.addEventListener('click', () => { state.q = ''; apply(); });
     let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => colCount() !== lastCols && layout(), 120); });
     apply();
   }
@@ -101,6 +106,34 @@
       else if (e.target.closest('.lb-prev')) show(i - 1); else if (e.target.closest('.lb-next')) show(i + 1);
     });
     dlg.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') show(i - 1); if (e.key === 'ArrowRight') show(i + 1); });
+  }
+
+
+  // header search: live results from /search-index.json, Enter goes to the filtered gallery
+  const bar = document.getElementById('search-bar'), sbtn = document.querySelector('.search-toggle');
+  if (bar && sbtn) {
+    sbtn.hidden = false;
+    const input = bar.querySelector('input'), box = bar.querySelector('.search-results');
+    let index = null, loading = null;
+    const load = () => loading || (loading = fetch('/search-index.json').then((r) => r.json()).then((j) => (index = j)).catch(() => (index = [])));
+    const open = () => { bar.hidden = false; sbtn.setAttribute('aria-expanded', 'true'); load(); input.focus(); };
+    const shut = () => { bar.hidden = true; sbtn.setAttribute('aria-expanded', 'false'); sbtn.focus(); };
+    sbtn.addEventListener('click', () => (bar.hidden ? open() : shut()));
+    bar.querySelector('.search-close').addEventListener('click', shut);
+    bar.addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); });
+    const el = (tag, props = {}, kids = []) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+    const render = async () => {
+      const w = words(input.value);
+      if (!w.length) { box.replaceChildren(); return; }
+      await load();
+      const hits = index.filter((x) => w.every((t) => x.k.includes(t)));
+      if (!hits.length) { box.replaceChildren(el('p', { className: 'sr-note', textContent: `No images match “${input.value.trim()}”.` })); return; }
+      const q = encodeURIComponent(input.value.trim());
+      const note = el('p', { className: 'sr-note' }, [`${hits.length} ${hits.length === 1 ? 'image' : 'images'} found. `, el('a', { href: `/images/?q=${q}`, textContent: 'View all in the gallery' })]);
+      const grid = el('ul', { className: 'sr-grid' }, hits.slice(0, 12).map((x) => el('li', {}, [el('a', { href: `/images/${x.s}/` }, [el('img', { src: `/img/${x.s}-900.webp`, alt: '', loading: 'lazy' }), x.t])])));
+      box.replaceChildren(note, grid);
+    };
+    let st; input.addEventListener('input', () => { clearTimeout(st); st = setTimeout(render, 120); });
   }
 
   // contact form: prefill subject from ?subject=

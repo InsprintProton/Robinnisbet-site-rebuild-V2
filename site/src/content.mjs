@@ -32,6 +32,9 @@ export const img = {
 };
 
 export const copy = {
+  photo: {
+    legal: 'All images and designs are the copyright property of Robin Nisbet, Inprint IDP Limited and 2899 Australia Pty Ltd. No reproduction for any purpose without prior written permission.',
+  },
   home: {
     title: 'Robin Nisbet | Fine art landscape photography',
     description: 'Fine art landscape photography by Robin Nisbet, a Scottish-born photographer who has lived in Scotland, Australia and the South Pacific.',
