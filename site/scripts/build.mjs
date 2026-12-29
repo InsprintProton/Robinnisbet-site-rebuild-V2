@@ -11,6 +11,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
 const CACHE = path.join(ROOT, '.cache');
 const SAMPLE = process.argv.includes('--sample');
+// Contact form: set FORM_ENDPOINT (e.g. a Formspree URL) when hosting somewhere without Netlify Forms, such as Vercel.
+const FORM_ENDPOINT = process.env.FORM_ENDPOINT || '';
 try { process.loadEnvFile?.(path.join(ROOT, '.env')); } catch {}
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -312,11 +314,11 @@ function contactPage(photos) {
     title: c.title, description: c.description, path: '/contact/',
     body: `${hero(img.heroContact, 'Get in touch', c.sub)}
 <section class="wrap split"><div class="prose"><figure class="portrait"><img src="${asset(img.instagram)}" alt="Robin Nisbet on Instagram" width="800" height="800" loading="lazy"></figure><p>${esc(c.text)} <a href="${site.instagram}" rel="noopener">${esc(site.instagramHandle)}</a></p></div>
-<form class="form" name="contact" method="POST" action="/contact/thanks/" data-netlify="true" netlify-honeypot="bot-field">
-<input type="hidden" name="form-name" value="contact"><p class="hp" aria-hidden="true"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+<form class="form" name="contact" method="POST" action="${FORM_ENDPOINT || '/contact/thanks/'}"${FORM_ENDPOINT ? ' data-ajax' : ' data-netlify="true" netlify-honeypot="bot-field"'}>
+${FORM_ENDPOINT ? '' : '<input type="hidden" name="form-name" value="contact">'}<p class="hp" aria-hidden="true"><label>Leave this empty <input name="${FORM_ENDPOINT ? '_gotcha' : 'bot-field'}" tabindex="-1" autocomplete="off"></label></p>
 <label>Name<input name="name" required autocomplete="name"></label><label>Email<input type="email" name="email" required autocomplete="email"></label>
 <label>Subject<input name="subject" data-subject></label><label>Message<textarea name="message" rows="7" required></textarea></label>
-<button class="btn btn--solid" type="submit">Send message</button></form></section>
+<p class="form-note" role="alert" hidden>Sorry, your message could not be sent. Please try again, or email directly.</p><button class="btn btn--solid" type="submit">Send message</button></form></section>
 ${pano.length ? `<section class="wrap reel"><h2>More panoramic images <small>3:1</small></h2>${strip(pano, 'Panoramic images', 'strip--pano')}<a class="btn" href="/images/?ratio=panoramic">View images</a></section>` : ''}`,
   });
 }

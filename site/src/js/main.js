@@ -143,6 +143,20 @@
     let st; input.addEventListener('input', () => { clearTimeout(st); st = setTimeout(render, 120); });
   }
 
+  // contact form on hosts without Netlify Forms: send with fetch, then go to the thank-you page
+  const ajaxForm = document.querySelector('form[data-ajax]');
+  if (ajaxForm) {
+    const note = ajaxForm.querySelector('.form-note'), submit = ajaxForm.querySelector('button[type="submit"]');
+    ajaxForm.addEventListener('submit', async (e) => {
+      e.preventDefault(); note.hidden = true; submit.disabled = true;
+      try {
+        const res = await fetch(ajaxForm.action, { method: 'POST', body: new FormData(ajaxForm), headers: { Accept: 'application/json' } });
+        if (!res.ok) throw new Error(String(res.status));
+        location.href = '/contact/thanks/';
+      } catch { note.hidden = false; submit.disabled = false; }
+    });
+  }
+
   // contact form: prefill subject from ?subject=
   const subj = document.querySelector('[data-subject]');
   if (subj) subj.value = new URLSearchParams(location.search).get('subject') || '';

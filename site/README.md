@@ -55,3 +55,12 @@ The **Work** menu lists the Norfolk Island book plus eight pages built from `src
 Images for these pages go in `public/assets/work/` (see the README.txt in that folder for the exact file names). `npm run fetch-assets` downloads them all from the source sites.
 
 The tile carousel ("page links") at the foot of every page is generated from the same list, plus The Images, About and Contact. Tile titles are teal on a dark overlay: change `--tile-title` in `src/css/style.css`.
+
+## Hosting on Vercel (instead of Netlify)
+
+1. Push the project to GitHub (the `site` folder as the root directory, or the whole repo with `site` as a sub-folder).
+2. In Vercel: **Add New > Project**, pick the repo. If the project is inside a `site` folder, click **Root Directory > Edit** and choose `site`.
+3. Framework Preset: **Other**. The build settings come from `vercel.json` (build command `npm run build`, output `dist`).
+4. Environment Variables: `AIRTABLE_TOKEN`, `AIRTABLE_BASE_ID`, `AIRTABLE_TABLE` (`Images`), `SITE_URL`, optionally `PHOTOS_BASE_ID`, `PHOTOS_TABLE`, `PHOTOS_VIEW`, and `FORM_ENDPOINT` (see below).
+5. **Contact form:** Netlify Forms doesn't exist on Vercel. Create a free form at formspree.io, copy its URL (looks like `https://formspree.io/f/abc123`) and set it as `FORM_ENDPOINT`. The form then posts there and shows the thank-you page.
+6. Deploy. Test on the `.vercel.app` address, then add the domain under **Settings > Domains**.
