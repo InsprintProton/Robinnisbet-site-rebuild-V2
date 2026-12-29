@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { site, partners, img, copy } from '../src/content.mjs';
+import { work } from '../src/work.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -116,13 +117,19 @@ async function pool(items, n, fn) {
 }
 
 // ---------- templates ----------
-const nav = [['/', 'Home'], ['/images/', 'Images'], ['/about/', 'About'], ['/norfolk-island-book/', 'Norfolk Island book'], ['/contact/', 'Contact']];
+const navTop = [['/', 'Home'], ['/images/', 'Images'], ['/about/', 'About'], ['/work/', 'Work'], ['/contact/', 'Contact']];
+const isActive = (h, p) => h === p || (h === '/work/' ? p.startsWith('/work/') || p === '/norfolk-island-book/' : h !== '/' && p.startsWith(h));
+const CHEV_DOWN = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const navHtml = (p) => `<nav id="nav" aria-label="Main">${navTop.map(([h, l]) => h === '/work/'
+  ? `<div class="has-sub"><a href="${h}"${isActive(h, p) ? ' aria-current="page"' : ''}>${l}</a><button class="sub-toggle" type="button" aria-expanded="false" aria-controls="work-menu" aria-label="Show Work pages">${CHEV_DOWN}</button><ul class="subnav" id="work-menu">${work.map((w) => `<li><a href="${w.path}"${w.path === p ? ' aria-current="page"' : ''}>${esc(w.nav)}</a></li>`).join('')}</ul></div>`
+  : `<a href="${h}"${isActive(h, p) ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 const pageUrls = [];
 const searchText = (p) => norm([p.title, ...p.tags, ...p.places, ...p.styles, p.locationLine, p.ratio.split(' ')[0], p.desc.replace(/\s+/g, ' ').slice(0, 300)].filter(Boolean).join(' '));
 const SEARCH_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+let haveAssets = new Set(), workFiles = new Set();
 let logoFile = null, logoLight = null; // from public/assets/logo.* (dark) and logo-light.* (for the dark footer)
 
-function layout({ title, description, path: p, body, image }) {
+function layout({ title, description, path: p, body, image, noTiles }) {
   pageUrls.push(p);
   const og = image ? `${site.url}${image}` : '';
   return `<!doctype html>
@@ -132,20 +139,20 @@ function layout({ title, description, path: p, body, image }) {
 <link rel="canonical" href="${site.url}${p}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="website"><meta property="og:url" content="${site.url}${p}">${og ? `<meta property="og:image" content="${og}"><meta name="twitter:card" content="summary_large_image">` : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Poppins:wght@300;400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Poppins:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap">
 <link rel="stylesheet" href="/css/style.css">
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
 <div class="search-bar" id="search-bar" hidden><div class="search-inner"><form role="search" action="/images/" method="get">${SEARCH_ICON}<input type="search" name="q" placeholder="Search images" aria-label="Search images" autocomplete="off"><button type="button" class="search-close" aria-label="Close search">&times;</button></form></div><div class="search-results" aria-live="polite"></div></div>
 <header class="site-header">
   ${logoFile ? `<a class="brand" href="/" aria-label="Robin Nisbet, home"><img src="/assets/${logoFile}" alt="Robin Nisbet ${esc(site.tagline)}" height="28"></a>` : `<a class="brand brand--text" href="/">Robin Nisbet</a>`}
-  <div class="header-right"><nav id="nav" aria-label="Main">${nav.map(([h, l]) => `<a href="${h}"${h === p || (h !== '/' && p.startsWith(h)) ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav><button class="search-toggle" type="button" aria-label="Search" aria-expanded="false" aria-controls="search-bar" hidden>${SEARCH_ICON}</button><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav">Menu</button></div>
+  <div class="header-right">${navHtml(p)}<button class="search-toggle" type="button" aria-label="Search" aria-expanded="false" aria-controls="search-bar" hidden>${SEARCH_ICON}</button><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu"><span></span><span></span></button></div>
 </header>
-<main id="main">${body}</main>
+<main id="main">${body}</main>${noTiles ? '' : tilesSection(p)}
 <footer class="site-footer">
   <div class="foot-grid">
     <div>${logoFile ? `<img class="foot-logo${logoLight ? '' : ' foot-logo--invert'}" src="/assets/${logoLight || logoFile}" alt="Robin Nisbet" height="30">` : `<p class="foot-brand">Robin Nisbet</p>`}<p>${esc(site.tagline)}</p></div>
-    <nav aria-label="Footer">${nav.map(([h, l]) => `<a href="${h}">${l}</a>`).join('')}<a href="${site.instagram}" rel="noopener">Instagram ${esc(site.instagramHandle)}</a></nav>
+    <nav aria-label="Footer">${navTop.map(([h, l]) => `<a href="${h}"${isActive(h, p) ? ' aria-current="page"' : ''}>${l}</a>`).join('')}<a href="${site.instagram}" rel="noopener">Instagram ${esc(site.instagramHandle)}</a></nav>
     <div><p class="foot-label">Partners</p><ul class="partners">${partners.map((x) => `<li>${x.url ? `<a href="${x.url}" rel="noopener">${esc(x.name)}</a>` : esc(x.name)}</li>`).join('')}</ul></div>
   </div>
   <p class="copy">© ${new Date().getFullYear()} Robin Nisbet. All images are copyright Robin Nisbet and may not be used without permission.</p>
@@ -155,7 +162,8 @@ function layout({ title, description, path: p, body, image }) {
 }
 
 const asset = (f) => `/assets/${f}`;
-const hero = (image, title, sub) => `<section class="page-hero" style="--hero:url('${asset(image)}')"><div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div></section>`;
+const heroAt = (src, title, sub) => `<section class="page-hero"${src ? ` style="--hero:url('${src}')"` : ''}><div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div></section>`;
+const hero = (image, title, sub) => heroAt(asset(image), title, sub);
 const imgTag = (p, { sizes = '100vw', eager = false } = {}) =>
   `<img src="/img/${p.slug}-900.webp" srcset="/img/${p.slug}-900.webp ${p.tw}w, /img/${p.slug}-2000.webp ${p.w}w" sizes="${sizes}" width="${p.w}" height="${p.h}" alt="${esc(p.title)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async">`;
 
@@ -171,6 +179,35 @@ const strip = (list, label, cls = '') => {
   return `<div class="carousel" data-carousel><button type="button" class="car-btn car-prev" aria-label="Scroll left" hidden>${CHEV_L}</button><ul class="strip${cls ? ' ' + cls : ''}" aria-label="${label}" tabindex="0">${list.map((p) => `<li><a href="/images/${p.slug}/">${imgTag(p, { sizes })}<span>${esc(p.title)}</span></a></li>`).join('')}</ul><button type="button" class="car-btn car-next" aria-label="Scroll right" hidden>${CHEV_R}</button></div>`;
 };
 
+const tileSrc = (w) => (w.custom ? (haveAssets.has(w.tile) ? `/assets/${w.tile}` : '') : w.hero && workFiles.has(w.hero.f) ? `/assets/work/${w.hero.f}` : '');
+const pageAsset = (f) => (haveAssets.has(f) ? `/assets/${f}` : '');
+const tileList = () => [
+  { href: '/images/', title: 'The Images', src: pageAsset(img.heroImages) },
+  { href: '/about/', title: 'About', src: pageAsset(img.heroAbout) },
+  ...work.map((w) => ({ href: w.path, title: w.nav, src: tileSrc(w) })),
+  { href: '/contact/', title: 'Contact', src: pageAsset(img.heroContact) },
+];
+const tileLi = (t) => `<li><a class="linktile" href="${t.href}"${t.src ? ` style="--img:url('${t.src}')"` : ''}><strong>${esc(t.title)}</strong></a></li>`;
+const tilesSection = (p) => `<section class="wrap tiles-section" aria-labelledby="explore-h"><h2 id="explore-h" class="sr-only">Explore more</h2><div class="carousel" data-carousel><button type="button" class="car-btn car-prev" aria-label="Scroll left" hidden>${CHEV_L}</button><ul class="strip strip--tiles" tabindex="0">${tileList().filter((t) => t.href !== p).map(tileLi).join('')}</ul><button type="button" class="car-btn car-next" aria-label="Scroll right" hidden>${CHEV_R}</button></div></section>`;
+
+function workPage(w) {
+  const ok = (o) => o && workFiles.has(o.f);
+  const src = (o) => `/assets/work/${o.f}`;
+  const lb = (o, cap) => `<a href="${src(o)}" data-lightbox="${w.slug}" data-caption="${esc(cap)}" data-alt="${esc(cap)}"><img src="${src(o)}" alt="${esc(cap)}" loading="lazy"></a>`;
+  const ps = (a) => (a || []).map((t) => `<p>${esc(t)}</p>`).join('');
+  const lead = ok(w.lead) ? w.lead : null;
+  const gal = (w.gallery || []).filter(ok);
+  const prose = `<div class="prose"><h2>Overview</h2>${ps(w.text)}${w.bullets ? `<ul class="ticks">${w.bullets.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${w.quote ? `<blockquote>${esc(w.quote)}${w.quoteBy ? `<footer>${esc(w.quoteBy)}</footer>` : ''}</blockquote>` : ''}${ps(w.after)}<p class="actions">${w.ctas.map((c, i) => `<a class="btn${i ? ' btn--ghost' : ''}" href="${c.url}" rel="noopener">${esc(c.text)}</a>`).join('')}</p></div>`;
+  return layout({
+    title: `${w.title} | Robin Nisbet`, description: w.desc, path: w.path, image: ok(w.hero) ? src(w.hero) : undefined,
+    body: `${heroAt(ok(w.hero) ? src(w.hero) : '', w.title, w.sub)}${lead ? `<section class="wrap split"><figure class="portrait">${lb(lead, w.title)}</figure>${prose}</section>` : `<section class="wrap">${prose}</section>`}${gal.length ? `<section class="band-grey"><div class="wrap gallery-row">${gal.map((o, i) => lb(o, `${w.title} (${i + 2})`)).join('')}</div></section>` : ''}`,
+  });
+}
+const workIndex = () => layout({
+  title: 'Work | Robin Nisbet', description: 'Books, shows, publishing and design by Robin Nisbet.', path: '/work/', noTiles: true,
+  body: `${hero(img.heroAbout, 'Work', 'Books, shows, publishing and design')}<section class="wrap"><ul class="tilegrid">${work.map((w) => tileLi({ href: w.path, title: w.nav, src: tileSrc(w) })).join('')}</ul></section>`,
+});
+
 function homePage(photos) {
   const c = copy.home;
   const pano = photos.filter((p) => p.slider && p.ratio.startsWith('Panoramic'));
@@ -180,7 +217,7 @@ function homePage(photos) {
   return layout({
     title: c.title, description: c.description, path: '/', image: pano[0] && `/img/${pano[0].slug}-2000.webp`,
     body: `<section class="hero-band"><div class="wrap">${slider(pano, 'slider--pano', 'Featured panoramic photographs')}${slider(square, 'slider--square', 'Featured square photographs')}</div></section>
-<section class="intro wrap"><h1>Robin Nisbet</h1><p class="kicker">${esc(site.tagline)}</p><p class="lede">${esc(c.intro)}</p></section>
+<section class="intro wrap"><h1>Robin Nisbet - ${esc(site.tagline)}</h1><p class="lede">${esc(c.intro)}</p></section>
 <section class="panels">
   <div class="panel panel--light"><div>${logoFile ? `<img class="panel-logo" src="/assets/${logoFile}" alt="Robin Nisbet" width="1000" height="100">` : ''}<p>${esc(c.panelA)}</p><a class="btn" href="/about/">Learn more about Robin</a></div></div>
   <div class="panel panel--photo" style="--bg:url('${asset(img.homeEilean)}')" role="img" aria-label="Eilean Donan Castle, Scotland"></div>
@@ -191,7 +228,7 @@ function homePage(photos) {
 <section class="wrap"><div class="band" style="--hero:url('${asset(img.homeBand)}')" aria-hidden="true"></div></section>
 <section class="wrap prose"><h2>${esc(c.goodImageTitle)}</h2>${c.goodImage.map((t) => `<p>${esc(t)}</p>`).join('')}<blockquote>${esc(c.quote)}</blockquote></section>
 <section class="wrap reel"><h2>Panoramic images <small>3:1</small></h2>${strip(allPano, 'Panoramic images', 'strip--pano')}<a class="btn" href="/images/?ratio=panoramic">View panoramic images</a></section>
-<section class="wrap reel"><h2>Portrait images <small>3:4</small></h2>${strip(allPortrait, 'Portrait images')}<a class="btn" href="/images/?ratio=portrait">View portrait images</a></section>`,
+<section class="band-grey"><div class="wrap reel"><h2>Portrait images <small>3:4</small></h2>${strip(allPortrait, 'Portrait images')}<a class="btn" href="/images/?ratio=portrait">View portrait images</a></div></section>`,
   });
 }
 
@@ -223,7 +260,7 @@ function photoPage(p, i, photos) {
   const category = [m ? `${m[2]} Ratio - ${m[1]}` : p.ratio, ...p.places, ...p.styles].filter(Boolean).join(', ');
   const meta = `<h2 class="label">© Robin Nisbet</h2><h2 class="label">Category</h2><div class="val"><p>${esc(category)}</p></div>${p.tags.length ? `<h2 class="label">Tags</h2><div class="val"><p>${esc(p.tags.join(', '))}</p></div>` : ''}${p.locationLine ? `<h2 class="label">Location</h2><div class="val"><p>${esc(p.locationLine)}</p></div>` : ''}${p.note ? `<h2 class="label">Edition</h2><div class="val"><p>${esc(p.note)}</p></div>` : ''}`;
   const about = `${p.desc ? `<h2 class="label">About this image</h2><div class="val">${paras(p.desc)}</div>` : ''}<hr class="rule"><div class="val"><p>${esc(copy.photo.legal)}</p></div><p class="actions"><a class="btn" href="/contact/?subject=${subject}">Enquire about this image</a>${p.photoUrl ? `<a class="btn btn--ghost" href="${p.photoUrl}" rel="noopener">Find this location</a>` : ''}</p>`;
-  const fig = (sizes) => `<figure>${imgTag(p, { sizes, eager: true })}</figure>`;
+  const fig = (sizes) => `<figure><a href="/img/${p.slug}-2000.webp" data-lightbox="photo" data-caption="${esc(p.title)}" data-alt="${esc(p.title)}">${imgTag(p, { sizes, eager: true })}</a></figure>`;
   const layout_ = isPano
     ? `${fig('(max-width:1320px) 100vw, 1320px')}<div class="photo-lower"><div>${about}</div><div>${meta}</div></div>`
     : `<div class="photo-layout">${fig('(max-width:900px) 100vw, 60vw')}<div>${meta}${about}</div></div>`;
@@ -232,7 +269,7 @@ function photoPage(p, i, photos) {
     path: `/images/${p.slug}/`, image: `/img/${p.slug}-2000.webp`,
     body: `<section class="title-band"><div class="wrap"><h1>${esc(p.title)}</h1></div></section>
 <article class="photo wrap">${layout_}
-<nav class="pager" aria-label="More images"><a href="/images/${prev.slug}/" rel="prev">Previous: ${esc(prev.title)}</a><a href="/images/">All images</a><a href="/images/${next.slug}/" rel="next">Next: ${esc(next.title)}</a></nav></article>`,
+<nav class="pager" aria-label="More images"><a class="pg pg-prev" href="/images/${prev.slug}/" rel="prev"><img src="/img/${prev.slug}-900.webp" alt="" width="84" height="60" loading="lazy"><span><small>Previous</small>${esc(prev.title)}</span></a><a class="pg-all" href="/images/">All images</a><a class="pg pg-next" href="/images/${next.slug}/" rel="next"><span><small>Next</small>${esc(next.title)}</span><img src="/img/${next.slug}-900.webp" alt="" width="84" height="60" loading="lazy"></a></nav></article>`,
   });
 }
 
@@ -242,7 +279,7 @@ function aboutPage(photos) {
   return layout({
     title: c.title, description: c.description, path: '/about/',
     body: `${hero(img.heroAbout, 'About Robin Nisbet', c.sub)}
-<section class="wrap split"><figure class="portrait"><img src="${asset(img.portraitEdinburgh)}" alt="Robin Nisbet in Edinburgh" width="800" height="800" loading="lazy"></figure>
+<section class="wrap split"><figure class="portrait"><img src="${asset(img.portraitEdinburgh)}" alt="Black and white portrait of Robin Nisbet holding a camera" width="1400" height="1621" loading="lazy"></figure>
 <div class="prose"><h2>Biography</h2>${c.bio.map((t) => `<p>${esc(t)}</p>`).join('')}<p><a href="${c.bioLink.url}" rel="noopener">${esc(c.bioLink.text)}</a></p></div></section>
 <section class="quote-band"><div class="wrap prose"><h2>${esc(c.whyTitle)}</h2><blockquote>${esc(c.why)}</blockquote></div></section>
 <section class="wrap reel"><h2>Landscape images <small>3:2</small></h2>${strip(land, 'Landscape images')}<a class="btn" href="/images/?ratio=landscape">View landscape images</a></section>
@@ -284,9 +321,9 @@ ${pano.length ? `<section class="wrap reel"><h2>More panoramic images <small>3:1
   });
 }
 
-const thanksPage = () => layout({ title: 'Message sent | Robin Nisbet', description: 'Thanks for getting in touch.', path: '/contact/thanks/',
+const thanksPage = () => layout({ title: 'Message sent | Robin Nisbet', description: 'Thanks for getting in touch.', path: '/contact/thanks/', noTiles: true,
   body: `<section class="wrap prose centered tall"><h1>Thanks, message sent</h1><p>Robin will get back to you as soon as he can.</p><a class="btn" href="/images/">Browse the images</a></section>` });
-const notFoundPage = () => layout({ title: 'Page not found | Robin Nisbet', description: 'Page not found.', path: '/404.html',
+const notFoundPage = () => layout({ title: 'Page not found | Robin Nisbet', description: 'Page not found.', path: '/404.html', noTiles: true,
   body: `<section class="wrap prose centered tall"><h1>Page not found</h1><p>That page has moved or no longer exists.</p><a class="btn" href="/images/">Browse the images</a></section>` });
 
 // ---------- run ----------
@@ -305,7 +342,11 @@ await copyDir(path.join(ROOT, 'src/css'), path.join(DIST, 'css'));
 await copyDir(path.join(ROOT, 'src/js'), path.join(DIST, 'js'));
 await copyDir(path.join(ROOT, 'public'), DIST);
 const wanted = Object.values(img);
-const haveAssets = new Set(await fs.readdir(path.join(DIST, 'assets')).catch(() => []));
+haveAssets = new Set(await fs.readdir(path.join(DIST, 'assets')).catch(() => []));
+workFiles = new Set(await fs.readdir(path.join(DIST, 'assets', 'work')).catch(() => []));
+const wantedWork = [...new Set(work.flatMap((w) => [w.hero, w.lead, ...(w.gallery || [])]).filter(Boolean).map((o) => o.f))];
+const missingWork = wantedWork.filter((f) => !workFiles.has(f));
+if (missingWork.length) console.warn(`  ! ${missingWork.length} Work-page images missing from public/assets/work - run "npm run fetch-assets" (see README).`);
 logoFile = ['logo.svg', 'logo.png', 'logo.webp'].find((f) => haveAssets.has(f)) || null;
 logoLight = ['logo-light.svg', 'logo-light.png', 'logo-light.webp'].find((f) => haveAssets.has(f)) || null;
 if (!logoFile) console.warn('  ! No logo found: add public/assets/logo.png (or .svg) to use the logo in the header and footer.');
@@ -318,6 +359,8 @@ for (const [i, p] of photos.entries()) await write(`images/${p.slug}/index.html`
 await write('about/index.html', aboutPage(photos));
 await write('norfolk-island-book/index.html', bookPage(photos));
 await write('contact/index.html', contactPage(photos));
+for (const w of work.filter((x) => !x.custom)) await write(`work/${w.slug}/index.html`, workPage(w));
+await write('work/index.html', workIndex());
 await write('contact/thanks/index.html', thanksPage());
 await write('404.html', notFoundPage());
 const urls = [...new Set(pageUrls)].filter((u) => u !== '/404.html' && u !== '/contact/thanks/');

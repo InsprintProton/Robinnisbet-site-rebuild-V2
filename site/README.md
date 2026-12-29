@@ -37,4 +37,21 @@ Photos live in Airtable (base **Robin Nisbet Portfolio**, table **Images**). `np
 - The original homepage sliders included 4 images that aren't in the portfolio (New York panorama, one Scotland panorama, Edinburgh Castle dusk, Kelpies). Add them as rows in Airtable with Home Slider ticked if you want them back.
 - Some photos have numeric slugs inherited from WordPress. Edit the Slug in Airtable to tidy them (old URLs would then need a redirect in `netlify.toml`).
 - Edition notes keep their original wording (including typos). Fix them in Airtable.
-- rebuild
+
+## Photos from thephotos.co.uk (optional)
+
+The build can also pull a hand-picked set of photos from the thephotos.co.uk Airtable base, read-only, and add them to the gallery.
+
+1. In the photos base, open the **Photos** table and create a view called **Portfolio**. Filter it to Robin's photos you want on this site (and sort it how you want them ordered; they appear after your own portfolio photos).
+2. Edit your Airtable token (airtable.com/create/tokens) so it can also read that base.
+3. In Netlify add environment variables `PHOTOS_BASE_ID` (the base's ID, starting `app`), `PHOTOS_TABLE` (`Photos`) and `PHOTOS_VIEW` (`Portfolio`).
+
+Fields used: Title, Description (or Short Description), Image (attachment), Photo ID, Location, Region, Country, Tags, Photographer. Country becomes the Place filter; aspect ratio is worked out from the image itself. Each photo gets a "Find this location" button linking to its page on thephotos.co.uk. If those links 404, tell me and I'll adjust how they're built.
+
+## Work pages
+
+The **Work** menu lists the Norfolk Island book plus eight pages built from `src/work.mjs` (Bounty Story, Norfolk Island Story, the three Edinburgh/NC500 books, Discover Norfolk, thephotos.co.uk, Insprint). To add, remove or reword a page, edit that file. Each entry has a title, sub line, text, bullets, buttons and image links.
+
+Images for these pages go in `public/assets/work/` (see the README.txt in that folder for the exact file names). `npm run fetch-assets` downloads them all from the source sites.
+
+The tile carousel ("page links") at the foot of every page is generated from the same list, plus The Images, About and Contact. Tile titles are teal on a dark overlay: change `--tile-title` in `src/css/style.css`.

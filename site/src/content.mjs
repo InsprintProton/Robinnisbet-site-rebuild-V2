@@ -23,7 +23,7 @@ export const img = {
   homeEilean: 'Insprint-site-457x350-icons-RN_Eilean.jpg',
   homeCamera: 'Robin_Nisbet-hands-camera-Sharp-1500px-12.jpg',
   signature: 'RN_signature500px.png',
-  portraitEdinburgh: 'Rob-Portrait-2019-Edinburgh_SQ_1500px.jpg',
+  portraitEdinburgh: 'rob-portrait-bw.jpg',
   portraitSeacliff: 'Rob-Seacliff-Portrait_SQ1150px.jpg',
   instagram: 'robinnisbet1_Instagram5.jpg',
   bookCover: 'Norfolk-Book-visualFINAL-COVER.jpg',
@@ -33,7 +33,7 @@ export const img = {
 
 export const copy = {
   photo: {
-    legal: 'All images and designs are the copyright property of Robin Nisbet, Inprint IDP Limited and 2899 Australia Pty Ltd. No reproduction for any purpose without prior written permission.',
+    legal: 'All images and designs are the copyright property of Robin Nisbet, Insprint IDP Limited and 2899 Australia Pty Ltd. No reproduction for any purpose without prior written permission.',
   },
   home: {
     title: 'Robin Nisbet | Fine art landscape photography',
@@ -56,15 +56,14 @@ export const copy = {
   },
   about: {
     title: 'About | Robin Nisbet',
-    description: 'Robin Nisbet is a Scottish photographer, designer, illustrator and publisher who lived on Norfolk Island for over 15 years and now lives in Scotland.',
-    sub: 'Photography. Design. Illustration. Publishing.',
+    description: 'Robin Nisbet is a Scottish photographer, designer, illustrator, filmmaker and publisher who lives and works in Scotland and on Norfolk Island in the South Pacific.',
+    sub: 'Photographer. Designer. Illustrator. Publisher. Filmmaker.',
     bio: [
-      'Robin Nisbet is a Scottish photographer, designer, illustrator and publisher who has lived on Norfolk Island for over 15 years. Robin’s design agency has worked extensively for Norfolk Island Tourism, Norfolk Island Museum, Australian Government departments and various travel stakeholders, including Wave Hospitality Group, to promote Norfolk Island throughout Australia and New Zealand.',
-      'His images have been used in several books, hundreds of newspaper and magazine publications, and countless digital advertising campaigns to promote Norfolk Island. He has also worked extensively in advertising South Pacific destinations such as Lord Howe Island and the Cook Islands for tourism agencies and travel wholesalers for over 10 years.',
-      'Robin currently lives in Scotland with his family where he has toured extensively in the past 3 years to rediscover his home country, and build a visual library of its fascinating landscapes.',
-      'Robin has edited and published Discover Norfolk, his Norfolk Island visitor magazine, since 2008 and has freely distributed over 250,000 publications. He is deeply passionate about keeping Norfolk’s many stories alive and ensuring that they remain accessible to everyone through his publication and website:',
+      'Robin Nisbet is a Scottish photographer, designer, illustrator, filmmaker and publisher who lives and works in Scotland and on Norfolk Island in the South Pacific Ocean. Robin’s design agency has worked extensively for tourism bodies, museums and government departments, as well as various travel stakeholders to promote Norfolk Island throughout Australia and New Zealand.',
+      'He has also worked extensively in advertising South Pacific destinations such as Lord Howe Island and the Cook Islands for tourism agencies and travel wholesalers. His images have been used in several books, hundreds of newspaper and magazine publications, and countless digital advertising campaigns.',
+      'Robin has edited and published Discover Norfolk, his Norfolk Island visitor magazine, since 2008 and has freely distributed over 350,000 publications.',
     ],
-    bioLink: { text: 'www.discovernorfolk.com.au', url: 'https://www.discovernorfolk.com.au' },
+    bioLink: { text: 'www.norfolkisland.net', url: 'https://www.norfolkisland.net' },
     whyTitle: 'Why photography?',
     why: 'We often don’t choose the things we love to do, they choose us. As an art form, I have come and gone from photography over the years, however the need to capture and preserve has always been there and it always brings me back. Today, photography for me is almost a form of meditation and to stand alone with my cameras in wonderful locations and capture a spectacular moment in time is truly rewarding and cathartic. In other work I have done in design, publishing and brand development, trends move, designs change, logos change, brand campaigns come and go, but a really good photograph is forever.',
     quote2: 'I’m not necessarily trying to replicate what someone else will see if they stand where I am standing to take a photo because that’s not why I take photographs. My aim is to use the camera to convey what you might feel if you were to stand there. And that is fundamentally different.',

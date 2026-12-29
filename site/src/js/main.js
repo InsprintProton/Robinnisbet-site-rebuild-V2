@@ -6,6 +6,13 @@
   // mobile nav
   const toggle = document.querySelector('.nav-toggle'), nav = document.getElementById('nav');
   toggle?.addEventListener('click', () => { const o = nav.classList.toggle('open'); toggle.setAttribute('aria-expanded', o); });
+  document.querySelectorAll('.sub-toggle').forEach((b) => b.addEventListener('click', () => { const sub = b.closest('.has-sub'); const o = sub.classList.toggle('open'); b.setAttribute('aria-expanded', o); }));
+  const closeMenus = () => {
+    document.querySelectorAll('.has-sub.open').forEach((s) => { s.classList.remove('open'); s.querySelector('.sub-toggle').setAttribute('aria-expanded', 'false'); });
+    if (nav?.classList.contains('open')) { nav.classList.remove('open'); toggle.setAttribute('aria-expanded', 'false'); }
+  };
+  document.addEventListener('click', (e) => { if (!e.target.closest('.site-header')) closeMenus(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
 
   // homepage sliders
   document.querySelectorAll('[data-slider]').forEach((s) => {
