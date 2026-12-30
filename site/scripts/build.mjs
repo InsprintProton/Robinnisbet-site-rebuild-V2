@@ -168,8 +168,8 @@ ${FONT_PRELOAD.map((u) => `<link rel="preload" as="font" type="font/woff2" href=
 
 const asset = (f) => `/assets/${f}`;
 const dim = (f, h) => { const d = logoDims[f]; return d ? `width="${Math.round((h * d.w) / d.h)}" height="${h}"` : `height="${h}"`; };
-const heroAt = (src0, title, sub) => { const src = heroMap.get(src0) || src0; if (heroMap.has(src0)) pending.push(`<link rel="preload" as="image" href="${src}" fetchpriority="high">`); return heroHtml(src, title, sub); };
-const heroHtml = (src, title, sub) => `<section class="page-hero"${src ? ` style="--hero:url('${src}')"` : ''}><div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div></section>`;
+const heroAt = (src0, title, sub, cls = '') => { const src = heroMap.get(src0) || src0; if (heroMap.has(src0)) pending.push(`<link rel="preload" as="image" href="${src}" fetchpriority="high">`); return heroHtml(src, title, sub, cls); };
+const heroHtml = (src, title, sub, cls = '') => `<section class="page-hero${cls ? ' ' + cls : ''}"${src ? ` style="--hero:url('${src}')"` : ''}><div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div></section>`;
 const hero = (image, title, sub) => heroAt(asset(image), title, sub);
 const imgTag = (p, { sizes = '100vw', eager = false } = {}) =>
   `<img src="/img/${p.slug}-900.webp" srcset="/img/${p.slug}-900.webp ${p.tw}w, /img/${p.slug}-2000.webp ${p.w}w" sizes="${sizes}" width="${p.w}" height="${p.h}" alt="${esc(p.title)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async">`;
@@ -206,12 +206,14 @@ function workPage(w) {
   const src = (o) => `/assets/work/${o.f}`;
   const lb = (o, cap) => `<a href="${src(o)}" data-lightbox="${w.slug}" data-caption="${esc(cap)}" data-alt="${esc(cap)}"><img src="${src(o)}" alt="${esc(cap)}" loading="lazy"></a>`;
   const ps = (a) => (a || []).map((t) => `<p>${esc(t)}</p>`).join('');
+  const [heroTitle, ...heroRest] = w.title.split(': ');
+  const heroSub = heroRest.length ? heroRest.join(': ') : w.sub;
   const lead = ok(w.lead) ? w.lead : null;
   const gal = (w.gallery || []).filter(ok);
   const prose = `<div class="prose"><h2>Overview</h2>${ps(w.text)}${w.bullets ? `<ul class="ticks">${w.bullets.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${w.quote ? `<blockquote>${esc(w.quote)}${w.quoteBy ? `<footer>${esc(w.quoteBy)}</footer>` : ''}</blockquote>` : ''}${ps(w.after)}<p class="actions">${w.ctas.map((c, i) => `<a class="btn${i ? ' btn--ghost' : ''}" href="${c.url}" rel="noopener">${esc(c.text)}</a>`).join('')}</p></div>`;
   return layout({
     title: `${w.title} | Robin Nisbet`, description: w.desc, path: w.path, image: ok(w.hero) ? src(w.hero) : undefined,
-    body: `${heroAt(ok(w.hero) ? src(w.hero) : '', w.title, w.sub)}${lead ? `<section class="wrap split"><figure class="portrait">${lb(lead, w.title)}</figure>${prose}</section>` : `<section class="wrap">${prose}</section>`}${gal.length ? `<section class="band-grey"><div class="wrap gallery-row">${gal.map((o, i) => lb(o, `${w.title} (${i + 2})`)).join('')}</div></section>` : ''}`,
+    body: `${heroAt(ok(w.hero) ? src(w.hero) : '', heroTitle, heroSub, /^[a-z0-9.-]+\.[a-z]{2,}$/.test(w.title) ? 'page-hero--lc' : '')}${lead ? `<section class="wrap split"><figure class="portrait">${lb(lead, w.title)}</figure>${prose}</section>` : `<section class="wrap">${prose}</section>`}${gal.length ? `<section class="band-grey"><div class="wrap gallery-row">${gal.map((o, i) => lb(o, `${w.title} (${i + 2})`)).join('')}</div></section>` : ''}`,
   });
 }
 const workIndex = () => layout({
@@ -270,7 +272,7 @@ function photoPage(p, i, photos) {
   const m = p.ratio.match(/^(\w+)\s*\((.+)\)/);
   const category = [m ? `${m[2]} Ratio - ${m[1]}` : p.ratio, ...p.places, ...p.styles].filter(Boolean).join(', ');
   const meta = `<h2 class="label">© Robin Nisbet</h2><h2 class="label">Category</h2><div class="val"><p>${esc(category)}</p></div>${p.tags.length ? `<h2 class="label">Tags</h2><div class="val"><p>${esc(p.tags.join(', '))}</p></div>` : ''}${p.locationLine ? `<h2 class="label">Location</h2><div class="val"><p>${esc(p.locationLine)}</p></div>` : ''}${p.note ? `<h2 class="label">Edition</h2><div class="val"><p>${esc(p.note)}</p></div>` : ''}`;
-  const about = `${p.desc ? `<h2 class="label label--about">About this image</h2><div class="val">${paras(p.desc)}</div>` : ''}<hr class="rule"><div class="val val--legal"><p>${esc(copy.photo.legal)}</p></div><p class="actions"><a class="btn" href="/contact/?subject=${subject}">Enquire about this image</a>${p.photoUrl ? `<a class="btn btn--ghost" href="${p.photoUrl}" rel="noopener">Find this location</a>` : ''}</p>`;
+  const about = `${p.desc ? `<h2 class="label">About this image</h2><div class="val">${paras(p.desc)}</div>` : ''}<hr class="rule"><div class="val val--legal"><p>${esc(copy.photo.legal)}</p></div><p class="actions"><a class="btn" href="/contact/?subject=${subject}">Enquire about this image</a>${p.photoUrl ? `<a class="btn btn--ghost" href="${p.photoUrl}" rel="noopener">Find this location</a>` : ''}</p>`;
   const fig = (sizes) => `<figure><a href="/img/${p.slug}-2000.webp" data-lightbox="photo" data-caption="${esc(p.title)}" data-alt="${esc(p.title)}">${imgTag(p, { sizes, eager: true })}</a></figure>`;
   const layout_ = isPano
     ? `${fig('(max-width:1320px) 100vw, 1320px')}<div class="photo-lower"><div>${about}</div><div>${meta}</div></div>`
@@ -280,7 +282,7 @@ function photoPage(p, i, photos) {
     path: `/images/${p.slug}/`, image: `/img/${p.slug}-2000.webp`,
     body: `<section class="title-band"><div class="wrap"><h1>${esc(p.title)}</h1></div></section>
 <article class="photo wrap">${layout_}
-<nav class="pager" aria-label="More images"><a class="pg pg-prev" href="/images/${prev.slug}/" rel="prev"><img src="/img/${prev.slug}-900.webp" alt="" width="84" height="60" loading="lazy"><span><small>Previous</small>${esc(prev.title)}</span></a><a class="pg-all" href="/images/">All images</a><a class="pg pg-next" href="/images/${next.slug}/" rel="next"><span><small>Next</small>${esc(next.title)}</span><img src="/img/${next.slug}-900.webp" alt="" width="84" height="60" loading="lazy"></a></nav></article>`,
+<nav class="pager" aria-label="More images"><a class="pg pg-prev" href="/images/${prev.slug}/" rel="prev"><img src="/img/${prev.slug}-900.webp" alt="" width="84" height="60" loading="lazy"><span><small>Previous</small>${esc(prev.title)}</span></a><a class="pg-all" href="/images/" aria-label="All images" title="All images"><svg viewBox="0 0 24 24" width="36" height="36" aria-hidden="true"><g fill="currentColor"><rect x="2" y="2" width="5.5" height="5.5"/><rect x="9.25" y="2" width="5.5" height="5.5"/><rect x="16.5" y="2" width="5.5" height="5.5"/><rect x="2" y="9.25" width="5.5" height="5.5"/><rect x="9.25" y="9.25" width="5.5" height="5.5"/><rect x="16.5" y="9.25" width="5.5" height="5.5"/><rect x="2" y="16.5" width="5.5" height="5.5"/><rect x="9.25" y="16.5" width="5.5" height="5.5"/><rect x="16.5" y="16.5" width="5.5" height="5.5"/></g></svg></a><a class="pg pg-next" href="/images/${next.slug}/" rel="next"><span><small>Next</small>${esc(next.title)}</span><img src="/img/${next.slug}-900.webp" alt="" width="84" height="60" loading="lazy"></a></nav></article>`,
   });
 }
 
