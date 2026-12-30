@@ -1,0 +1,22 @@
+{
+  "name": "robin-nisbet-site",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:sample": "node scripts/build.mjs --sample",
+    "fetch-assets": "node scripts/fetch-site-assets.mjs",
+    "serve": "npx serve dist"
+  },
+  "dependencies": {
+    "@fontsource/jost": "^6.0.1",
+    "@fontsource/poppins": "^6.0.0",
+    "sharp": "^0.33.5"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
