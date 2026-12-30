@@ -153,7 +153,7 @@ ${FONT_PRELOAD.map((u) => `<link rel="preload" as="font" type="font/woff2" href=
   ${logoFile ? `<a class="brand" href="/" aria-label="Robin Nisbet, home"><img src="/assets/${logoFile}" alt="Robin Nisbet ${esc(site.tagline)}" ${dim(logoFile, 28)}></a>` : `<a class="brand brand--text" href="/">Robin Nisbet</a>`}
   <div class="header-right">${navHtml(p)}<button class="search-toggle" type="button" aria-label="Search" aria-expanded="false" aria-controls="search-bar" hidden>${SEARCH_ICON}</button><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu"><span></span><span></span></button></div>
 </header>
-<main id="main">${body}</main>${noTiles ? '' : p === '/images/' ? `<div class="band-grey">${tilesSection(p)}</div>` : tilesSection(p)}
+<main id="main">${body}</main>${noTiles ? '' : p === '/images/' ? `<div class="band-grey band-grey--foot">${tilesSection(p)}</div>` : tilesSection(p)}
 <footer class="site-footer">
   <div class="foot-grid">
     <div>${logoFile ? `<img class="foot-logo${logoLight ? '' : ' foot-logo--invert'}" src="/assets/${logoLight || logoFile}" alt="Robin Nisbet" ${dim(logoLight || logoFile, 30)}>` : `<p class="foot-brand">Robin Nisbet</p>`}<p>${esc(site.tagline)}</p></div>
