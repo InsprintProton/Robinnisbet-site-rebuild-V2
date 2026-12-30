@@ -63,6 +63,11 @@ export const copy = {
       'He has also worked extensively in advertising South Pacific destinations such as Lord Howe Island and the Cook Islands for tourism agencies and travel wholesalers. His images have been used in several books, hundreds of newspaper and magazine publications, and countless digital advertising campaigns.',
       'Robin has edited and published Discover Norfolk, his Norfolk Island visitor magazine, since 2008 and has freely distributed over 350,000 publications.',
     ],
+    // Testimonials carousel (About page). Add real quotes here: { text, name }. Currently Robin's own words used on the site.
+    testimonials: [
+      { text: 'I wanted to create a book that any one of us could pick up time and again, and be absorbed by a showcase of images that encapsulate a vibrant island, a community resolute and committed, and a relentless and perpetual natural beauty.', name: 'Robin Nisbet' },
+      { text: 'Photography has taken me to a great many places and has become part of a lifelong journey. To be able to travel to spectacular locations and capture nature’s beauty is a wonderful privilege and one I never take for granted.', name: 'Robin Nisbet' },
+    ],
     bioLink: { text: 'www.norfolkisland.net', url: 'https://www.norfolkisland.net' },
     whyTitle: 'Why photography?',
     why: 'We often don’t choose the things we love to do, they choose us. As an art form, I have come and gone from photography over the years, however the need to capture and preserve has always been there and it always brings me back. Today, photography for me is almost a form of meditation and to stand alone with my cameras in wonderful locations and capture a spectacular moment in time is truly rewarding and cathartic. In other work I have done in design, publishing and brand development, trends move, designs change, logos change, brand campaigns come and go, but a really good photograph is forever.',

@@ -128,6 +128,10 @@ const navHtml = (p) => `<nav id="nav" aria-label="Main">${navTop.map(([h, l]) =>
 const pageUrls = [];
 const searchText = (p) => norm([p.title, ...p.tags, ...p.places, ...p.styles, p.locationLine, p.ratio.split(' ')[0], p.desc.replace(/\s+/g, ' ').slice(0, 300)].filter(Boolean).join(' '));
 const SEARCH_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+let CSS_URL = '/css/style.css', JS_URL = '/js/main.js', FONT_PRELOAD = [];
+let pending = []; // <link rel=preload> tags for the page being built (read and cleared by layout)
+const heroMap = new Map(); // original hero URL -> optimised webp URL
+let logoDims = {};
 let haveAssets = new Set(), workFiles = new Set();
 let logoFile = null, logoLight = null; // from public/assets/logo.* (dark) and logo-light.* (for the dark footer)
 
@@ -140,41 +144,46 @@ function layout({ title, description, path: p, body, image, noTiles }) {
 <title>${esc(title)}</title><meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${site.url}${p}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="website"><meta property="og:url" content="${site.url}${p}">${og ? `<meta property="og:image" content="${og}"><meta name="twitter:card" content="summary_large_image">` : ''}
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Poppins:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap">
-<link rel="stylesheet" href="/css/style.css">
+${FONT_PRELOAD.map((u) => `<link rel="preload" as="font" type="font/woff2" href="${u}" crossorigin>`).join('')}${pending.splice(0).join('')}
+<link rel="stylesheet" href="${CSS_URL}">
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
 <div class="search-bar" id="search-bar" hidden><div class="search-inner"><form role="search" action="/images/" method="get">${SEARCH_ICON}<input type="search" name="q" placeholder="Search images" aria-label="Search images" autocomplete="off"><button type="button" class="search-close" aria-label="Close search">&times;</button></form></div><div class="search-results" aria-live="polite"></div></div>
 <header class="site-header">
-  ${logoFile ? `<a class="brand" href="/" aria-label="Robin Nisbet, home"><img src="/assets/${logoFile}" alt="Robin Nisbet ${esc(site.tagline)}" height="28"></a>` : `<a class="brand brand--text" href="/">Robin Nisbet</a>`}
+  ${logoFile ? `<a class="brand" href="/" aria-label="Robin Nisbet, home"><img src="/assets/${logoFile}" alt="Robin Nisbet ${esc(site.tagline)}" ${dim(logoFile, 28)}></a>` : `<a class="brand brand--text" href="/">Robin Nisbet</a>`}
   <div class="header-right">${navHtml(p)}<button class="search-toggle" type="button" aria-label="Search" aria-expanded="false" aria-controls="search-bar" hidden>${SEARCH_ICON}</button><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu"><span></span><span></span></button></div>
 </header>
 <main id="main">${body}</main>${noTiles ? '' : tilesSection(p)}
 <footer class="site-footer">
   <div class="foot-grid">
-    <div>${logoFile ? `<img class="foot-logo${logoLight ? '' : ' foot-logo--invert'}" src="/assets/${logoLight || logoFile}" alt="Robin Nisbet" height="30">` : `<p class="foot-brand">Robin Nisbet</p>`}<p>${esc(site.tagline)}</p></div>
+    <div>${logoFile ? `<img class="foot-logo${logoLight ? '' : ' foot-logo--invert'}" src="/assets/${logoLight || logoFile}" alt="Robin Nisbet" ${dim(logoLight || logoFile, 30)}>` : `<p class="foot-brand">Robin Nisbet</p>`}<p>${esc(site.tagline)}</p></div>
     <nav aria-label="Footer">${navTop.map(([h, l]) => `<a href="${h}"${isActive(h, p) ? ' aria-current="page"' : ''}>${l}</a>`).join('')}<a href="${site.instagram}" rel="noopener">Instagram ${esc(site.instagramHandle)}</a></nav>
     <div><p class="foot-label">Partners</p><ul class="partners">${partners.map((x) => `<li>${x.url ? `<a href="${x.url}" rel="noopener">${esc(x.name)}</a>` : esc(x.name)}</li>`).join('')}</ul></div>
   </div>
   <p class="copy">© ${new Date().getFullYear()} Robin Nisbet. All images are copyright Robin Nisbet and may not be used without permission.</p>
 </footer>
-<script src="/js/main.js" defer></script>
+<script src="${JS_URL}" defer></script>
 </body></html>`;
 }
 
 const asset = (f) => `/assets/${f}`;
-const heroAt = (src, title, sub) => `<section class="page-hero"${src ? ` style="--hero:url('${src}')"` : ''}><div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div></section>`;
+const dim = (f, h) => { const d = logoDims[f]; return d ? `width="${Math.round((h * d.w) / d.h)}" height="${h}"` : `height="${h}"`; };
+const heroAt = (src0, title, sub) => { const src = heroMap.get(src0) || src0; if (heroMap.has(src0)) pending.push(`<link rel="preload" as="image" href="${src}" fetchpriority="high">`); return heroHtml(src, title, sub); };
+const heroHtml = (src, title, sub) => `<section class="page-hero"${src ? ` style="--hero:url('${src}')"` : ''}><div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div></section>`;
 const hero = (image, title, sub) => heroAt(asset(image), title, sub);
 const imgTag = (p, { sizes = '100vw', eager = false } = {}) =>
   `<img src="/img/${p.slug}-900.webp" srcset="/img/${p.slug}-900.webp ${p.tw}w, /img/${p.slug}-2000.webp ${p.w}w" sizes="${sizes}" width="${p.w}" height="${p.h}" alt="${esc(p.title)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async">`;
 
 function slider(list, cls, label) {
   if (!list.length) return '';
+  const f = list[0], media = cls.includes('square') ? '(max-width:767px)' : '(min-width:768px)';
+  pending.push(`<link rel="preload" as="image" media="${media}" imagesrcset="/img/${f.slug}-900.webp ${f.tw}w, /img/${f.slug}-2000.webp ${f.w}w" imagesizes="100vw" fetchpriority="high">`);
   return `<div class="slider ${cls}" data-slider role="region" aria-roledescription="carousel" aria-label="${label}"><div class="slider-frame"><div class="slides">${list.map((p, i) =>
     `<a class="slide${i ? '' : ' is-active'}" href="/images/${p.slug}/"${i ? ' aria-hidden="true" tabindex="-1"' : ''}>${imgTag(p, { sizes: '100vw', eager: i === 0 })}</a>`).join('')}</div></div>
   <div class="dots">${list.map((p, i) => `<button type="button" aria-label="Show ${esc(p.title)}"${i ? '' : ' aria-current="true"'}></button>`).join('')}</div></div>`;
 }
+const testimonials = (list, bg) => !list?.length ? '' : `<section class="testimonials" data-testimonials aria-roledescription="carousel" aria-label="Testimonials">${bg ? `<img src="/img/${bg.slug}-2000.webp" alt="" loading="lazy" decoding="async" width="${bg.w}" height="${bg.h}">` : ''}<div class="wrap"><div class="t-viewport" aria-live="polite">${list.map((t, i) => `<figure class="t-slide${i ? '' : ' is-active'}" style="margin:0"${i ? ' aria-hidden="true"' : ''}><span class="t-mark" aria-hidden="true">&ldquo;</span><blockquote>${esc(t.text)}</blockquote><figcaption class="t-name">- ${esc(t.name)}</figcaption></figure>`).join('')}</div>
+<div class="t-ctrl"><button type="button" data-t-prev aria-label="Previous testimonial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" data-t-next aria-label="Next testimonial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div></section>`;
 const CHEV_L = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>', CHEV_R = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const strip = (list, label, cls = '') => {
   const sizes = cls ? '(max-width:640px) 86vw, (max-width:1100px) 50vw, 420px' : '(max-width:700px) 80vw, 600px';
@@ -228,7 +237,7 @@ function homePage(photos) {
 </section>
 <h2 class="band-title wrap">${esc(c.bandTitle)}</h2>
 <section class="wrap"><div class="band" style="--hero:url('${asset(img.homeBand)}')" aria-hidden="true"></div></section>
-<section class="wrap prose"><h2>${esc(c.goodImageTitle)}</h2>${c.goodImage.map((t) => `<p>${esc(t)}</p>`).join('')}<blockquote>${esc(c.quote)}</blockquote></section>
+<section class="wrap prose copy-sm"><h2>${esc(c.goodImageTitle)}</h2>${c.goodImage.map((t) => `<p>${esc(t)}</p>`).join('')}<blockquote>${esc(c.quote)}</blockquote></section>
 <section class="wrap reel"><h2>Panoramic images <small>3:1</small></h2>${strip(allPano, 'Panoramic images', 'strip--pano')}<a class="btn" href="/images/?ratio=panoramic">View panoramic images</a></section>
 <section class="band-grey"><div class="wrap reel"><h2>Portrait images <small>3:4</small></h2>${strip(allPortrait, 'Portrait images')}<a class="btn" href="/images/?ratio=portrait">View portrait images</a></div></section>`,
   });
@@ -261,7 +270,7 @@ function photoPage(p, i, photos) {
   const m = p.ratio.match(/^(\w+)\s*\((.+)\)/);
   const category = [m ? `${m[2]} Ratio - ${m[1]}` : p.ratio, ...p.places, ...p.styles].filter(Boolean).join(', ');
   const meta = `<h2 class="label">© Robin Nisbet</h2><h2 class="label">Category</h2><div class="val"><p>${esc(category)}</p></div>${p.tags.length ? `<h2 class="label">Tags</h2><div class="val"><p>${esc(p.tags.join(', '))}</p></div>` : ''}${p.locationLine ? `<h2 class="label">Location</h2><div class="val"><p>${esc(p.locationLine)}</p></div>` : ''}${p.note ? `<h2 class="label">Edition</h2><div class="val"><p>${esc(p.note)}</p></div>` : ''}`;
-  const about = `${p.desc ? `<h2 class="label">About this image</h2><div class="val">${paras(p.desc)}</div>` : ''}<hr class="rule"><div class="val"><p>${esc(copy.photo.legal)}</p></div><p class="actions"><a class="btn" href="/contact/?subject=${subject}">Enquire about this image</a>${p.photoUrl ? `<a class="btn btn--ghost" href="${p.photoUrl}" rel="noopener">Find this location</a>` : ''}</p>`;
+  const about = `${p.desc ? `<h2 class="label label--about">About this image</h2><div class="val">${paras(p.desc)}</div>` : ''}<hr class="rule"><div class="val val--legal"><p>${esc(copy.photo.legal)}</p></div><p class="actions"><a class="btn" href="/contact/?subject=${subject}">Enquire about this image</a>${p.photoUrl ? `<a class="btn btn--ghost" href="${p.photoUrl}" rel="noopener">Find this location</a>` : ''}</p>`;
   const fig = (sizes) => `<figure><a href="/img/${p.slug}-2000.webp" data-lightbox="photo" data-caption="${esc(p.title)}" data-alt="${esc(p.title)}">${imgTag(p, { sizes, eager: true })}</a></figure>`;
   const layout_ = isPano
     ? `${fig('(max-width:1320px) 100vw, 1320px')}<div class="photo-lower"><div>${about}</div><div>${meta}</div></div>`
@@ -282,8 +291,9 @@ function aboutPage(photos) {
     title: c.title, description: c.description, path: '/about/',
     body: `${hero(img.heroAbout, 'About Robin Nisbet', c.sub)}
 <section class="wrap split"><figure class="portrait"><img src="${asset(img.portraitEdinburgh)}" alt="Black and white portrait of Robin Nisbet holding a camera" width="1400" height="1621" loading="lazy"></figure>
-<div class="prose"><h2>Biography</h2>${c.bio.map((t) => `<p>${esc(t)}</p>`).join('')}<p><a href="${c.bioLink.url}" rel="noopener">${esc(c.bioLink.text)}</a></p></div></section>
-<section class="quote-band"><div class="wrap prose"><h2>${esc(c.whyTitle)}</h2><blockquote>${esc(c.why)}</blockquote></div></section>
+<div class="prose copy-sm"><h2>Biography</h2>${c.bio.map((t) => `<p>${esc(t)}</p>`).join('')}<p><a href="${c.bioLink.url}" rel="noopener">${esc(c.bioLink.text)}</a></p></div></section>
+<section class="quote-band"><div class="wrap prose copy-sm"><h2>${esc(c.whyTitle)}</h2><blockquote>${esc(c.why)}</blockquote></div></section>
+${testimonials(c.testimonials, land[2] || land[0])}
 <section class="wrap reel"><h2>Landscape images <small>3:2</small></h2>${strip(land, 'Landscape images')}<a class="btn" href="/images/?ratio=landscape">View landscape images</a></section>
 <section class="band-grey"><div class="wrap split split--flip"><div class="prose"><h2>Instagram</h2><p><a href="${site.instagram}" rel="noopener">${esc(site.instagramHandle)}</a></p><p>${esc(c.instagramText)}</p><blockquote>${esc(c.quote2)}</blockquote></div>
 <figure class="portrait"><img src="${asset(img.portraitSeacliff)}" alt="Robin Nisbet at Seacliff" width="800" height="800" loading="lazy"></figure></div></section>
@@ -328,6 +338,29 @@ const thanksPage = () => layout({ title: 'Message sent | Robin Nisbet', descript
 const notFoundPage = () => layout({ title: 'Page not found | Robin Nisbet', description: 'Page not found.', path: '/404.html', noTiles: true,
   body: `<section class="wrap prose centered tall"><h1>Page not found</h1><p>That page has moved or no longer exists.</p><a class="btn" href="/images/">Browse the images</a></section>` });
 
+// ---------- front-end assets: self-hosted fonts, minified + content-hashed CSS/JS ----------
+async function buildFrontend() {
+  const { transform } = await import('esbuild');
+  const fontDir = path.join(ROOT, 'node_modules/@fontsource');
+  const faces = [['poppins', 'Poppins', 300, 'normal'], ['poppins', 'Poppins', 400, 'normal'], ['poppins', 'Poppins', 600, 'normal'], ['poppins', 'Poppins', 700, 'normal'], ['poppins', 'Poppins', 300, 'italic'], ['jost', 'Jost', 400, 'normal'], ['jost', 'Jost', 500, 'normal']];
+  await fs.mkdir(path.join(DIST, 'fonts'), { recursive: true });
+  let fontCss = '';
+  for (const [pkg, fam, wt, st] of faces) {
+    const file = `${pkg}-latin-${wt}-${st}.woff2`;
+    try { await fs.copyFile(path.join(fontDir, pkg, 'files', file), path.join(DIST, 'fonts', file)); }
+    catch { console.warn(`  ! font ${file} not found (run npm install)`); continue; }
+    fontCss += `@font-face{font-family:'${fam}';font-style:${st};font-weight:${wt};font-display:swap;src:url(/fonts/${file}) format('woff2')}`;
+  }
+  FONT_PRELOAD = ['poppins-latin-300-normal.woff2', 'jost-latin-500-normal.woff2'].map((f) => `/fonts/${f}`);
+  const hash = (t) => crypto.createHash('sha1').update(t).digest('hex').slice(0, 8);
+  const css = (await transform(fontCss + (await fs.readFile(path.join(ROOT, 'src/css/style.css'), 'utf8')), { loader: 'css', minify: true })).code;
+  const js = (await transform(await fs.readFile(path.join(ROOT, 'src/js/main.js'), 'utf8'), { loader: 'js', minify: true })).code;
+  CSS_URL = `/css/style.${hash(css)}.css`; JS_URL = `/js/main.${hash(js)}.js`;
+  await fs.mkdir(path.join(DIST, 'css'), { recursive: true }); await fs.mkdir(path.join(DIST, 'js'), { recursive: true });
+  await fs.writeFile(path.join(DIST, CSS_URL), css); await fs.writeFile(path.join(DIST, JS_URL), js);
+  console.log(`  CSS ${(css.length / 1024).toFixed(1)}KB, JS ${(js.length / 1024).toFixed(1)}KB (minified).`);
+}
+
 // ---------- run ----------
 async function copyDir(from, to) { try { await fs.cp(from, to, { recursive: true }); } catch (e) { if (e.code !== 'ENOENT') throw e; } }
 
@@ -340,9 +373,8 @@ const photos = all.filter((_, i) => ok[i]);
 console.log(`  ${photos.length} images ready.`);
 if (!photos.length) throw new Error('No images could be processed.');
 
-await copyDir(path.join(ROOT, 'src/css'), path.join(DIST, 'css'));
-await copyDir(path.join(ROOT, 'src/js'), path.join(DIST, 'js'));
 await copyDir(path.join(ROOT, 'public'), DIST);
+await buildFrontend();
 const wanted = Object.values(img);
 haveAssets = new Set(await fs.readdir(path.join(DIST, 'assets')).catch(() => []));
 workFiles = new Set(await fs.readdir(path.join(DIST, 'assets', 'work')).catch(() => []));
@@ -352,6 +384,15 @@ if (missingWork.length) console.warn(`  ! ${missingWork.length} Work-page images
 logoFile = ['logo.svg', 'logo.png', 'logo.webp'].find((f) => haveAssets.has(f)) || null;
 logoLight = ['logo-light.svg', 'logo-light.png', 'logo-light.webp'].find((f) => haveAssets.has(f)) || null;
 if (!logoFile) console.warn('  ! No logo found: add public/assets/logo.png (or .svg) to use the logo in the header and footer.');
+for (const f of [logoFile, logoLight].filter(Boolean)) { try { const m = await sharp(path.join(DIST, 'assets', f)).metadata(); logoDims[f] = { w: m.width, h: m.height }; } catch {} }
+const heroSrcs = [img.heroImages, img.heroAbout, img.heroBook, img.heroContact].filter((f) => haveAssets.has(f)).map((f) => ['/assets/' + f, path.join(DIST, 'assets', f)]);
+for (const w of work) if (w.hero && workFiles.has(w.hero.f)) heroSrcs.push([`/assets/work/${w.hero.f}`, path.join(DIST, 'assets', 'work', w.hero.f)]);
+for (const [url, file] of heroSrcs) {
+  if (heroMap.has(url)) continue;
+  const name = `/img/hero-${slugify(path.basename(file, path.extname(file))).slice(0, 60)}.webp`;
+  await fs.mkdir(path.join(DIST, 'img'), { recursive: true });
+  try { await sharp(file).resize({ width: 1800, withoutEnlargement: true }).webp({ quality: 72 }).toFile(path.join(DIST, name)); heroMap.set(url, name); } catch (e) { console.warn(`  ! hero ${url}: ${e.message}`); }
+}
 const missing = wanted.filter((f) => !haveAssets.has(f));
 if (missing.length) console.warn(`  ! ${missing.length} page images missing from public/assets - run "npm run fetch-assets" (see README).`);
 

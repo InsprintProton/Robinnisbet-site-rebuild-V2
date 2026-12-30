@@ -44,7 +44,7 @@
     const params = new URLSearchParams(location.search);
     Object.keys(state).forEach((k) => { state[k] = params.get(k) || ''; });
 
-    const colCount = () => { const w = grid.clientWidth; return w < 560 ? 1 : w < 900 ? 2 : w < 1100 ? 3 : 4; };
+    const colCount = () => { const w = grid.clientWidth; return w < 560 ? 1 : w < 900 ? 2 : 3; };
     const matches = (t) => (!state.ratio || t.dataset.ratio === state.ratio) && (!state.place || t.dataset.place.split(' ').includes(state.place)) && (!state.style || t.dataset.style.split(' ').includes(state.style)) && (!state.q || words(state.q).every((w) => t.dataset.search.includes(w)));
     let lastCols = 0, shown = [];
 
@@ -156,6 +156,20 @@
       } catch { note.hidden = false; submit.disabled = false; }
     });
   }
+
+  // testimonials carousel
+  document.querySelectorAll('[data-testimonials]').forEach((root) => {
+    const slides = [...root.querySelectorAll('.t-slide')];
+    if (slides.length < 2) { root.querySelector('.t-ctrl')?.remove(); return; }
+    let i = 0;
+    const show = (n) => {
+      i = (n + slides.length) % slides.length;
+      slides.forEach((el, k) => { el.classList.toggle('is-active', k === i); el.setAttribute('aria-hidden', k === i ? 'false' : 'true'); });
+    };
+    root.querySelector('[data-t-prev]').addEventListener('click', () => show(i - 1));
+    root.querySelector('[data-t-next]').addEventListener('click', () => show(i + 1));
+    root.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') show(i - 1); if (e.key === 'ArrowRight') show(i + 1); });
+  });
 
   // contact form: prefill subject from ?subject=
   const subj = document.querySelector('[data-subject]');
