@@ -283,4 +283,4 @@ a.linktile strong{color:#fff;font:500 .9rem/1.7 var(--display);letter-spacing:.2
 .t-ctrl button:hover{background:rgba(255,255,255,.18)}
 .t-ctrl svg{width:18px;height:18px}
 
-.page-hero--lc h1{text-transform:none;letter-spacing:.12em;padding-left:.12em}
+.page-hero--lc h1{text-transform:none;letter-spacing:.12em;padding-left:.12em;font-size:clamp(1.34rem,2.8vw,1.99rem)}
