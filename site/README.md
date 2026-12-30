@@ -64,3 +64,8 @@ The tile carousel ("page links") at the foot of every page is generated from the
 4. Environment Variables: `AIRTABLE_TOKEN`, `AIRTABLE_BASE_ID`, `AIRTABLE_TABLE` (`Images`), `SITE_URL`, optionally `PHOTOS_BASE_ID`, `PHOTOS_TABLE`, `PHOTOS_VIEW`, and `FORM_ENDPOINT` (see below).
 5. **Contact form:** Netlify Forms doesn't exist on Vercel. Create a free form at formspree.io, copy its URL (looks like `https://formspree.io/f/abc123`) and set it as `FORM_ENDPOINT`. The form then posts there and shows the thank-you page.
 6. Deploy. Test on the `.vercel.app` address, then add the domain under **Settings > Domains**.
+
+## Performance notes
+- Fonts are self-hosted (npm `@fontsource/*`, copied to `/fonts` at build) and the two above-the-fold faces are preloaded; no Google Fonts request.
+- CSS and JS are minified and content-hashed at build (`/css/style.<hash>.css`), cached for a year.
+- LCP per page: Home = first slide image (preloaded per breakpoint); Images/About/Book/Contact/Work = hero banner (resized to a 1800px WebP at build and preloaded); Photo pages = the main photo (`fetchpriority="high"`, not lazy). Everything else below the fold is lazy.
