@@ -13,11 +13,11 @@ export const work = [
     slug: 'the-bounty-story', title: 'The Bounty Story', nav: 'The Bounty Story', sub: 'Discovery. Drama. Destiny.',
     desc: 'The Bounty Story is a 4K cinema and lighting show on Norfolk Island, written and directed by Robin Nisbet and presented by Pinetree Tours.',
     hero: im(NI + '2024/10/Bounty-Story-Lighting-2200px.jpg'),
-    lead: im(NI + '2024/10/Bounty-Story-Norfolk-Island-cutlass-Robin-Nisbet-1600px.jpg'),
+    lead: im(NI + '2024/10/Bounty-Story-Norfolk-Island-voyager-promo10b-right-Robin-Nisbet-1100px.jpg'),
     gallery: [
       im(NI + '2024/10/Bounty-Story-Norfolk-Island-Breadfruit-and-plans-joined-1200px.jpg'),
       im(NI + '2024/10/Bounty-Story-Norfolk-Island-screen-grabs3-1000px.jpg'),
-      im(NI + '2024/10/Bounty-Story-Norfolk-Island-voyager-promo10b-right-Robin-Nisbet-1100px.jpg'),
+      im(NI + '2024/10/Bounty-Story-Norfolk-Island-cutlass-Robin-Nisbet-1600px.jpg'),
     ],
     text: [
       'The Bounty Story is a modern 4K cinematic show that tells the complete Bounty saga, from eighteenth-century England to present-day Norfolk Island, in a way it has never been told before. It was written and directed by Robin Nisbet and is presented by Pinetree Tours.',
