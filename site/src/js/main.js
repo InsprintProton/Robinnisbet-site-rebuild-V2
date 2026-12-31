@@ -171,6 +171,27 @@
     root.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') show(i - 1); if (e.key === 'ArrowRight') show(i + 1); });
   });
 
+  // work-page gallery viewer
+  document.querySelectorAll('[data-gallery]').forEach((root) => {
+    const stage = root.querySelector('.gv-stage > img'), count = root.querySelector('.gv-count');
+    const thumbs = [...root.querySelectorAll('.gv-thumbs button')];
+    let i = 0;
+    const show = (n) => {
+      i = (n + thumbs.length) % thumbs.length;
+      const b = thumbs[i];
+      stage.src = b.dataset.full; stage.alt = b.dataset.alt || '';
+      thumbs.forEach((t, k) => (k === i ? t.setAttribute('aria-current', 'true') : t.removeAttribute('aria-current')));
+      count.textContent = `${i + 1} / ${thumbs.length}`;
+    };
+    thumbs.forEach((b, k) => b.addEventListener('click', () => show(k)));
+    root.querySelector('.gv-prev').addEventListener('click', () => show(i - 1));
+    root.querySelector('.gv-next').addEventListener('click', () => show(i + 1));
+    root.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') show(i - 1); if (e.key === 'ArrowRight') show(i + 1); });
+    let x0 = null;
+    stage.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
+    stage.addEventListener('pointerup', (e) => { if (x0 !== null && Math.abs(e.clientX - x0) > 40) show(i + (e.clientX < x0 ? 1 : -1)); x0 = null; });
+  });
+
   // contact form: prefill subject from ?subject=
   const subj = document.querySelector('[data-subject]');
   if (subj) subj.value = new URLSearchParams(location.search).get('subject') || '';
