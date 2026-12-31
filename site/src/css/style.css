@@ -253,15 +253,11 @@ body:has(dialog[open]){overflow:hidden}
 
 /* page-link tiles: dark neutral overlay, centred title (like the original site) */
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.tiles-section{padding-block:1rem 3rem}
+.tiles-band{background:var(--stone);margin:3rem 0 -3rem}.tiles-section{padding-block:3rem 3.2rem}.tiles-title{text-align:center;margin:0 0 2rem;font-size:clamp(1rem,1.9vw,1.4rem)}
 .strip--tiles li{width:calc((100% - 42px) / 4)}
 @media(max-width:1000px){.strip--tiles li{width:calc((100% - 14px) / 2)}}
 @media(max-width:560px){.strip--tiles li{width:78%}}
-a.linktile{display:flex;align-items:center;justify-content:center;aspect-ratio:3/2;padding:1rem;text-align:center;text-decoration:none;background:linear-gradient(rgba(16,20,25,.6),rgba(16,20,25,.6)),var(--img,none) center/cover no-repeat,#1c2229;transition:background .3s}
-a.linktile:hover{background:linear-gradient(rgba(16,20,25,.42),rgba(16,20,25,.42)),var(--img,none) center/cover no-repeat,#1c2229}
-a.linktile strong{color:#fff;font:500 .9rem/1.7 var(--display);letter-spacing:.26em;text-transform:uppercase;text-shadow:0 1px 6px rgba(0,0,0,.35)}
 .tilegrid{list-style:none;margin:0;padding:2.2rem 0 3rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
-.tilegrid a.linktile{border-radius:var(--r)}
 
 /* work pages */
 .ticks{padding-left:1.2rem}.ticks li{margin-bottom:.5rem}.ticks li::marker{color:var(--primary)}
@@ -284,4 +280,31 @@ a.linktile strong{color:#fff;font:500 .9rem/1.7 var(--display);letter-spacing:.2
 .t-ctrl svg{width:18px;height:18px}
 
 .page-hero--lc h1{text-transform:none;letter-spacing:.12em;padding-left:.12em;font-size:clamp(1.34rem,2.8vw,1.99rem)}
-.band-grey--foot{margin-bottom:-3rem;padding-bottom:1rem}.band-grey--foot .tiles-section{padding-top:calc(1rem + 28px)}
+
+/* page-link cards */
+a.pcard{display:block;background:#fff;text-align:center;text-decoration:none;color:var(--grey);flex:1;min-width:0}
+.pcard-img{display:block;position:relative;overflow:hidden;aspect-ratio:5/4;background:#2a3038}
+.strip--tiles .pcard-img img,.tilegrid .pcard-img img{width:100%;height:100%;object-fit:cover;display:block}
+.pcard-view{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,107,136,.55);color:#fff;font:500 .95rem var(--display);letter-spacing:.3em;text-transform:uppercase;opacity:0;transition:opacity .3s}
+.pcard:hover .pcard-view,.pcard:focus-visible .pcard-view{opacity:1}
+.pcard-body{display:block;padding:1.4rem 1rem 1.8rem}
+.pcard-body strong{display:block;font:600 .95rem/1.4 var(--head);letter-spacing:.06em;text-transform:uppercase;color:var(--grey)}
+.pcard-body div{display:block;margin-top:.55rem;font:300 .85rem/1.6 var(--head);color:#5b6670}
+.pcard:hover .pcard-body strong{color:var(--primary)}
+@media(hover:none){.pcard-view{display:none}}
+.strip--tiles li,.tilegrid li{display:flex}
+
+/* work gallery viewer */
+.split--gallery{align-items:start}
+.gv{min-width:0}
+.gv-stage{position:relative;aspect-ratio:4/3;background:var(--stone);border-radius:12px;overflow:hidden}
+.gv-stage>img{width:100%;height:100%;object-fit:contain;display:block}
+.gv-nav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border:0;border-radius:50%;background:rgba(30,36,43,.6);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .2s}
+.gv-nav:hover{background:rgba(30,36,43,.85)}.gv-nav svg{width:20px;height:20px}
+.gv-prev{left:.8rem}.gv-next{right:.8rem}
+.gv-count{position:absolute;right:1rem;bottom:.8rem;font:500 .85rem var(--display);letter-spacing:.12em;color:#fff;background:rgba(30,36,43,.55);padding:.15rem .6rem;border-radius:999px}
+.gv-thumbs{list-style:none;margin:.9rem 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px}
+.gv-thumbs button{display:block;width:100%;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:none;cursor:pointer;opacity:.55;transition:opacity .2s,border-color .2s;line-height:0}
+.gv-thumbs button:hover{opacity:.85}
+.gv-thumbs button[aria-current="true"]{opacity:1;border-color:var(--primary)}
+.gv-thumbs img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
