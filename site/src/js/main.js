@@ -99,15 +99,18 @@
 
   // lightbox for links marked data-lightbox
   const links = [...document.querySelectorAll('a[data-lightbox]')];
-  if (links.length && typeof HTMLDialogElement === 'function') {
+  let openLb = null; // openLb(items, index) with items [{ href, alt, caption }]
+  if ((links.length || document.querySelector('[data-gallery]')) && typeof HTMLDialogElement === 'function') {
     const dlg = document.createElement('dialog');
     dlg.className = 'lightbox'; dlg.setAttribute('aria-label', 'Image viewer');
     dlg.innerHTML = '<button class="lb-close" type="button" aria-label="Close">&times;</button><button class="lb-nav lb-prev" type="button" aria-label="Previous image">&#8249;</button><figure><img alt=""><figcaption></figcaption></figure><button class="lb-nav lb-next" type="button" aria-label="Next image">&#8250;</button>';
     document.body.append(dlg);
     const pic = dlg.querySelector('img'), cap = dlg.querySelector('figcaption');
     let group = [], i = 0;
-    const show = (n) => { i = (n + group.length) % group.length; const a = group[i]; pic.src = a.href; pic.alt = a.dataset.alt || ''; cap.textContent = a.dataset.caption || ''; dlg.classList.toggle('single', group.length < 2); };
-    links.forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); group = links.filter((x) => x.dataset.lightbox === a.dataset.lightbox); show(group.indexOf(a)); dlg.showModal(); }));
+    const show = (n) => { i = (n + group.length) % group.length; const a = group[i]; pic.src = a.href; pic.alt = a.alt || ''; cap.textContent = a.caption || ''; dlg.classList.toggle('single', group.length < 2); };
+    openLb = (items, n) => { group = items; show(n); dlg.showModal(); };
+    const asItem = (a) => ({ href: a.href, alt: a.dataset.alt, caption: a.dataset.caption });
+    links.forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); const g = links.filter((x) => x.dataset.lightbox === a.dataset.lightbox); openLb(g.map(asItem), g.indexOf(a)); }));
     dlg.addEventListener('click', (e) => {
       if (e.target === dlg || e.target.tagName === 'FIGURE' || e.target.closest('.lb-close')) dlg.close();
       else if (e.target.closest('.lb-prev')) show(i - 1); else if (e.target.closest('.lb-next')) show(i + 1);
@@ -187,9 +190,15 @@
     root.querySelector('.gv-prev').addEventListener('click', () => show(i - 1));
     root.querySelector('.gv-next').addEventListener('click', () => show(i + 1));
     root.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') show(i - 1); if (e.key === 'ArrowRight') show(i + 1); });
-    let x0 = null;
-    stage.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
-    stage.addEventListener('pointerup', (e) => { if (x0 !== null && Math.abs(e.clientX - x0) > 40) show(i + (e.clientX < x0 ? 1 : -1)); x0 = null; });
+    let x0 = null, swiped = false;
+    stage.addEventListener('pointerdown', (e) => { x0 = e.clientX; swiped = false; });
+    stage.addEventListener('pointerup', (e) => { if (x0 !== null && Math.abs(e.clientX - x0) > 40) { swiped = true; show(i + (e.clientX < x0 ? 1 : -1)); } x0 = null; });
+    // click the main image to enlarge it (real images only; grey placeholders are skipped)
+    stage.addEventListener('click', () => {
+      if (swiped || !openLb || thumbs[i].dataset.ph) return;
+      const real = thumbs.filter((b) => !b.dataset.ph);
+      openLb(real.map((b) => ({ href: b.dataset.full, alt: b.dataset.alt, caption: b.dataset.alt })), real.indexOf(thumbs[i]));
+    });
   });
 
   // contact form: prefill subject from ?subject=
