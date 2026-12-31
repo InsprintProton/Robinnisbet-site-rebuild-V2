@@ -153,7 +153,7 @@ ${FONT_PRELOAD.map((u) => `<link rel="preload" as="font" type="font/woff2" href=
   ${logoFile ? `<a class="brand" href="/" aria-label="Robin Nisbet, home"><img src="/assets/${logoFile}" alt="Robin Nisbet ${esc(site.tagline)}" ${dim(logoFile, 28)}></a>` : `<a class="brand brand--text" href="/">Robin Nisbet</a>`}
   <div class="header-right">${navHtml(p)}<button class="search-toggle" type="button" aria-label="Search" aria-expanded="false" aria-controls="search-bar" hidden>${SEARCH_ICON}</button><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu"><span></span><span></span></button></div>
 </header>
-<main id="main">${body}</main>${noTiles ? '' : p.startsWith('/images/') ? `<div class="band-grey band-grey--foot">${tilesSection(p)}</div>` : tilesSection(p)}
+<main id="main">${body}</main>${noTiles ? '' : tilesSection(p)}
 <footer class="site-footer">
   <div class="foot-grid">
     <div>${logoFile ? `<img class="foot-logo${logoLight ? '' : ' foot-logo--invert'}" src="/assets/${logoLight || logoFile}" alt="Robin Nisbet" ${dim(logoLight || logoFile, 30)}>` : `<p class="foot-brand">Robin Nisbet</p>`}<p>${esc(site.tagline)}</p></div>
@@ -192,18 +192,26 @@ const strip = (list, label, cls = '') => {
 
 const tileSrc = (w) => (w.custom ? (haveAssets.has(w.tile) ? `/assets/${w.tile}` : '') : w.hero && workFiles.has(w.hero.f) ? `/assets/work/${w.hero.f}` : '');
 const pageAsset = (f) => (haveAssets.has(f) ? `/assets/${f}` : '');
+const tileMap = new Map(); // original tile image URL -> 700px webp
+const thumbMap = new Map(); // work gallery image URL -> 360px webp
 const tileList = () => [
-  { href: '/images/', title: 'The Images', src: pageAsset(img.heroImages) },
-  { href: '/about/', title: 'About', src: pageAsset(img.heroAbout) },
-  ...work.map((w) => ({ href: w.path, title: w.nav, src: tileSrc(w) })),
-  { href: '/contact/', title: 'Contact', src: pageAsset(img.heroContact) },
+  { href: '/images/', title: 'The Images', sub: 'Fine art landscape photography', src: pageAsset(img.heroImages) },
+  { href: '/about/', title: 'About', sub: 'Photographer, designer, publisher', src: pageAsset(img.heroAbout) },
+  ...work.map((w) => ({ href: w.path, title: w.nav, sub: w.sub || 'Photography book', src: tileSrc(w) })),
+  { href: '/contact/', title: 'Contact', sub: 'Get in touch', src: pageAsset(img.heroContact) },
 ];
-const tileLi = (t) => `<li><a class="linktile" href="${t.href}"${t.src ? ` style="--img:url('${t.src}')"` : ''}><strong>${esc(t.title)}</strong></a></li>`;
-const tilesSection = (p) => `<section class="wrap tiles-section" aria-labelledby="explore-h"><h2 id="explore-h" class="sr-only">Explore more</h2><div class="carousel" data-carousel><button type="button" class="car-btn car-prev" aria-label="Scroll left" hidden>${CHEV_L}</button><ul class="strip strip--tiles" tabindex="0">${tileList().filter((t) => t.href !== p).map(tileLi).join('')}</ul><button type="button" class="car-btn car-next" aria-label="Scroll right" hidden>${CHEV_R}</button></div></section>`;
+const tileLi = (t) => `<li><a class="pcard" href="${t.href}"><div class="pcard-img">${t.src ? `<img src="${tileMap.get(t.src) || t.src}" alt="" loading="lazy" decoding="async">` : ''}<div class="pcard-view">View</div></div><div class="pcard-body"><strong>${esc(t.title)}</strong>${t.sub ? `<div>${esc(t.sub)}</div>` : ''}</div></a></li>`;
+const tilesSection = (p) => `<section class="tiles-band" aria-labelledby="explore-h"><div class="wrap tiles-section"><h2 id="explore-h" class="tiles-title">Explore more</h2><div class="carousel" data-carousel><button type="button" class="car-btn car-prev" aria-label="Scroll left" hidden>${CHEV_L}</button><ul class="strip strip--tiles" tabindex="0">${tileList().filter((t) => t.href !== p).map(tileLi).join('')}</ul><button type="button" class="car-btn car-next" aria-label="Scroll right" hidden>${CHEV_R}</button></div></div></section>`;
 
 function workPage(w) {
   const ok = (o) => o && workFiles.has(o.f);
   const src = (o) => `/assets/work/${o.f}`;
+  const galleryHtml = () => {
+    const items = [w.lead, ...(w.gallery || [])].filter(ok).map((o, k) => ({ full: src(o), thumb: thumbMap.get(src(o)) || src(o), alt: `${w.title} (${k + 1})` }));
+    const MIN = 5; // pad with grey placeholders until real images are added
+    for (let k = items.length; k < MIN; k++) items.push({ full: '/img/placeholder.svg', thumb: '/img/placeholder.svg', alt: `Placeholder image ${k + 1}`, ph: true });
+    return `<div class="gv" data-gallery aria-roledescription="carousel" aria-label="${esc(w.title)} image gallery"><div class="gv-stage"><img src="${items[0].full}" alt="${esc(items[0].alt)}" width="1600" height="1200" decoding="async"><button type="button" class="gv-nav gv-prev" aria-label="Previous image">${CHEV_L}</button><button type="button" class="gv-nav gv-next" aria-label="Next image">${CHEV_R}</button><span class="gv-count" aria-live="polite">1 / ${items.length}</span></div><ul class="gv-thumbs">${items.map((it, k) => `<li><button type="button" data-full="${it.full}" data-alt="${esc(it.alt)}" aria-label="Show image ${k + 1}"${k ? '' : ' aria-current="true"'}><img src="${it.thumb}" alt="" width="360" height="270" loading="lazy" decoding="async"></button></li>`).join('')}</ul></div>`;
+  };
   const lb = (o, cap) => `<a href="${src(o)}" data-lightbox="${w.slug}" data-caption="${esc(cap)}" data-alt="${esc(cap)}"><img src="${src(o)}" alt="${esc(cap)}" loading="lazy"></a>`;
   const ps = (a) => (a || []).map((t) => `<p>${esc(t)}</p>`).join('');
   const [heroTitle, ...heroRest] = w.title.split(': ');
@@ -213,12 +221,12 @@ function workPage(w) {
   const prose = `<div class="prose"><h2>Overview</h2>${ps(w.text)}${w.bullets ? `<ul class="ticks">${w.bullets.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${w.quote ? `<blockquote>${esc(w.quote)}${w.quoteBy ? `<footer>${esc(w.quoteBy)}</footer>` : ''}</blockquote>` : ''}${ps(w.after)}<p class="actions">${w.ctas.map((c, i) => `<a class="btn${i ? ' btn--ghost' : ''}" href="${c.url}" rel="noopener">${esc(c.text)}</a>`).join('')}</p></div>`;
   return layout({
     title: `${w.title} | Robin Nisbet`, description: w.desc, path: w.path, image: ok(w.hero) ? src(w.hero) : undefined,
-    body: `${heroAt(ok(w.hero) ? src(w.hero) : '', heroTitle, heroSub, /^[a-z0-9.-]+\.[a-z]{2,}$/.test(w.title) ? 'page-hero--lc' : '')}${lead ? `<section class="wrap split"><figure class="portrait">${lb(lead, w.title)}</figure>${prose}</section>` : `<section class="wrap">${prose}</section>`}${gal.length ? `<section class="band-grey"><div class="wrap gallery-row">${gal.map((o, i) => lb(o, `${w.title} (${i + 2})`)).join('')}</div></section>` : ''}`,
+    body: `${heroAt(ok(w.hero) ? src(w.hero) : '', heroTitle, heroSub, /^[a-z0-9.-]+\.[a-z]{2,}$/.test(w.title) ? 'page-hero--lc' : '')}<section class="wrap split split--gallery">${galleryHtml()}${prose}</section>`,
   });
 }
 const workIndex = () => layout({
   title: 'Work | Robin Nisbet', description: 'Books, shows, publishing and design by Robin Nisbet.', path: '/work/', noTiles: true,
-  body: `${hero(img.heroAbout, 'Work', 'Books, shows, publishing and design')}<section class="wrap"><ul class="tilegrid">${work.map((w) => tileLi({ href: w.path, title: w.nav, src: tileSrc(w) })).join('')}</ul></section>`,
+  body: `${hero(img.heroAbout, 'Work', 'Books, shows, publishing and design')}<section class="wrap"><ul class="tilegrid">${work.map((w) => tileLi({ href: w.path, title: w.nav, sub: w.sub || "Photography book", src: tileSrc(w) })).join('')}</ul></section>`,
 });
 
 function homePage(photos) {
@@ -394,6 +402,19 @@ for (const [url, file] of heroSrcs) {
   const name = `/img/hero-${slugify(path.basename(file, path.extname(file))).slice(0, 60)}.webp`;
   await fs.mkdir(path.join(DIST, 'img'), { recursive: true });
   try { await sharp(file).resize({ width: 1800, withoutEnlargement: true }).webp({ quality: 72 }).toFile(path.join(DIST, name)); heroMap.set(url, name); } catch (e) { console.warn(`  ! hero ${url}: ${e.message}`); }
+}
+await fs.mkdir(path.join(DIST, 'img'), { recursive: true });
+await fs.writeFile(path.join(DIST, 'img/placeholder.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><rect width="4" height="3" fill="#d6d2cb"/><path d="M1.2 2.1l.6-.7.5.5.5-.8.9 1H1.2z" fill="#c4c0b8"/><circle cx="1.3" cy="1" r=".2" fill="#c4c0b8"/></svg>');
+for (const t of tileList()) {
+  if (!t.src || tileMap.has(t.src)) continue;
+  const name = `/img/tile-${slugify(path.basename(t.src, path.extname(t.src))).slice(0, 60)}.webp`;
+  try { await sharp(path.join(DIST, t.src)).resize({ width: 700, withoutEnlargement: true }).webp({ quality: 72 }).toFile(path.join(DIST, name)); tileMap.set(t.src, name); } catch (e) { console.warn(`  ! tile ${t.src}: ${e.message}`); }
+}
+for (const w of work) for (const o of [w.lead, ...(w.gallery || [])]) {
+  if (!o || !workFiles.has(o.f)) continue;
+  const u = `/assets/work/${o.f}`; if (thumbMap.has(u)) continue;
+  const name = `/img/wt-${slugify(path.basename(o.f, path.extname(o.f))).slice(0, 60)}.webp`;
+  try { await sharp(path.join(DIST, u)).resize({ width: 360, withoutEnlargement: true }).webp({ quality: 70 }).toFile(path.join(DIST, name)); thumbMap.set(u, name); } catch (e) { console.warn(`  ! thumb ${u}: ${e.message}`); }
 }
 const missing = wanted.filter((f) => !haveAssets.has(f));
 if (missing.length) console.warn(`  ! ${missing.length} page images missing from public/assets - run "npm run fetch-assets" (see README).`);
